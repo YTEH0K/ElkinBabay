@@ -13,6 +13,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.stream.Stream;
 
@@ -27,14 +31,27 @@ public class RadialBiomeSource extends BiomeSource {
     public static final MapCodec<RadialBiomeSource> CODEC =
             RecordCodecBuilder.mapCodec(instance ->
                     instance.group(
-                            RegistryOps.retrieveGetter(Registries.BIOME)
+                            RegistryOps.retrieveGetter(Registries.BIOME),
+                            RegistryOps.retrieveGetter(
+                                    Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST
+                            )
                     ).apply(instance, RadialBiomeSource::new)
             );
 
     private final HolderGetter<Biome> biomes;
+    private final MultiNoiseBiomeSource overworldBiomeSource;
 
-    public RadialBiomeSource(HolderGetter<Biome> biomes) {
+    public RadialBiomeSource(
+            HolderGetter<Biome> biomes,
+            HolderGetter<MultiNoiseBiomeSourceParameterList> biomeParameters
+    ) {
         this.biomes = biomes;
+
+        this.overworldBiomeSource = MultiNoiseBiomeSource.createFromPreset(
+                biomeParameters.getOrThrow(
+                        MultiNoiseBiomeSourceParameterLists.OVERWORLD
+                )
+        );
     }
 
     private static ResourceKey<Biome> createBiomeKey(
@@ -52,6 +69,13 @@ public class RadialBiomeSource extends BiomeSource {
                 .orElseGet(() -> biomes.getOrThrow(Biomes.OCEAN));
     }
 
+    private static boolean isCaveBiome(Holder<Biome> biome) {
+        return biome.is(Biomes.LUSH_CAVES)
+                || biome.is(Biomes.DRIPSTONE_CAVES)
+                || biome.is(Biomes.DEEP_DARK)
+                || biome.is(Tags.Biomes.IS_CAVE);
+    }
+
     @Override
     protected MapCodec<? extends BiomeSource> codec() {
         return CODEC;
@@ -59,10 +83,14 @@ public class RadialBiomeSource extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return Stream.of(
-                getBiomeOrOcean(FORGOTTEN_FOREST),
-                getBiomeOrOcean(CRAG_GARDENS),
-                biomes.getOrThrow(Biomes.DEEP_FROZEN_OCEAN)
+        return Stream.concat(
+                Stream.of(
+                        getBiomeOrOcean(FORGOTTEN_FOREST),
+                        getBiomeOrOcean(CRAG_GARDENS),
+                        biomes.getOrThrow(Biomes.DEEP_FROZEN_OCEAN)
+                ),
+                overworldBiomeSource.possibleBiomes().stream()
+                        .filter(RadialBiomeSource::isCaveBiome)
         ).distinct();
     }
 
@@ -73,19 +101,25 @@ public class RadialBiomeSource extends BiomeSource {
             int z,
             Climate.Sampler sampler
     ) {
-        double blockX = x * 4.0;
-        double blockZ = z * 4.0;
+        Holder<Biome> undergroundBiome =
+                overworldBiomeSource.getNoiseBiome(x, y, z, sampler);
+
+        if (isCaveBiome(undergroundBiome)) {
+            return undergroundBiome;
+        }
+
+        double blockX = x * 4.0D;
+        double blockZ = z * 4.0D;
 
         double distance = Math.sqrt(
                 blockX * blockX + blockZ * blockZ
         );
 
-        if (distance <= 800) {
+        if (distance <= 800.0D) {
             return getBiomeOrOcean(FORGOTTEN_FOREST);
         }
 
-
-        if (distance <= 1000) {
+        if (distance <= 1000.0D) {
             return getBiomeOrOcean(CRAG_GARDENS);
         }
 
