@@ -28,6 +28,15 @@ public class RadialBiomeSource extends BiomeSource {
     private static final ResourceKey<Biome> CRAG_GARDENS =
             createBiomeKey("biomeswevegone", "crag_gardens");
 
+    private static final ResourceKey<Biome> GLOWSHROOM_FOREST =
+            createBiomeKey("darkerdepths", "glowshroom_forest");
+
+    private static final ResourceKey<Biome> SANDY_CATACOMBS =
+            createBiomeKey("darkerdepths", "sandy_catacombs");
+
+    private static final ResourceKey<Biome> MOLTEN_CAVERN =
+            createBiomeKey("darkerdepths", "molten_cavern");
+
     public static final MapCodec<RadialBiomeSource> CODEC =
             RecordCodecBuilder.mapCodec(instance ->
                     instance.group(
@@ -64,12 +73,12 @@ public class RadialBiomeSource extends BiomeSource {
         );
     }
 
-    private Holder<Biome> getBiomeOrOcean(ResourceKey<Biome> biomeKey) {
-        return biomes.get(biomeKey)
+    private Holder<Biome> getBiomeOrOcean(ResourceKey<Biome> key) {
+        return biomes.get(key)
                 .orElseGet(() -> biomes.getOrThrow(Biomes.OCEAN));
     }
 
-    private static boolean isCaveBiome(Holder<Biome> biome) {
+    private boolean isCaveBiome(Holder<Biome> biome) {
         return biome.is(Biomes.LUSH_CAVES)
                 || biome.is(Biomes.DRIPSTONE_CAVES)
                 || biome.is(Biomes.DEEP_DARK)
@@ -83,14 +92,27 @@ public class RadialBiomeSource extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return Stream.concat(
-                Stream.of(
-                        getBiomeOrOcean(FORGOTTEN_FOREST),
-                        getBiomeOrOcean(CRAG_GARDENS),
-                        biomes.getOrThrow(Biomes.DEEP_FROZEN_OCEAN)
-                ),
+        Stream<Holder<Biome>> surface = Stream.of(
+                getBiomeOrOcean(FORGOTTEN_FOREST),
+                getBiomeOrOcean(CRAG_GARDENS),
+                biomes.getOrThrow(Biomes.DEEP_FROZEN_OCEAN)
+        );
+
+        Stream<Holder<Biome>> vanillaCaves =
                 overworldBiomeSource.possibleBiomes().stream()
-                        .filter(RadialBiomeSource::isCaveBiome)
+                        .filter(this::isCaveBiome);
+
+        Stream<Holder<Biome>> darkerDepths =
+                Stream.of(
+                        GLOWSHROOM_FOREST,
+                        SANDY_CATACOMBS,
+                        MOLTEN_CAVERN
+                ).flatMap(key -> biomes.get(key).stream()
+                        .map(holder -> (Holder<Biome>) holder));
+
+        return Stream.concat(
+                Stream.concat(surface, vanillaCaves),
+                darkerDepths
         ).distinct();
     }
 
@@ -101,19 +123,51 @@ public class RadialBiomeSource extends BiomeSource {
             int z,
             Climate.Sampler sampler
     ) {
-        Holder<Biome> undergroundBiome =
-                overworldBiomeSource.getNoiseBiome(x, y, z, sampler);
-
-        if (isCaveBiome(undergroundBiome)) {
-            return undergroundBiome;
-        }
-
         double blockX = x * 4.0D;
+        double blockY = y * 4.0D;
         double blockZ = z * 4.0D;
 
         double distance = Math.sqrt(
                 blockX * blockX + blockZ * blockZ
         );
+
+        if (blockY <= 40.0D) {
+            Climate.TargetPoint climate = sampler.sample(x, y, z);
+
+            float temperature =
+                    Climate.unquantizeCoord(climate.temperature());
+
+            float humidity =
+                    Climate.unquantizeCoord(climate.humidity());
+
+            float weirdness =
+                    Climate.unquantizeCoord(climate.weirdness());
+
+            ResourceKey<Biome> selected = null;
+
+            if (temperature > 0.25F && weirdness > 0.15F) {
+                selected = MOLTEN_CAVERN;
+            } else if (humidity > 0.20F && weirdness < 0.20F) {
+                selected = GLOWSHROOM_FOREST;
+            } else if (humidity < -0.20F && weirdness < -0.10F) {
+                selected = SANDY_CATACOMBS;
+            }
+
+            if (selected != null) {
+                Holder<Biome> custom = biomes.get(selected).orElse(null);
+
+                if (custom != null) {
+                    return custom;
+                }
+            }
+
+            Holder<Biome> vanilla =
+                    overworldBiomeSource.getNoiseBiome(x, y, z, sampler);
+
+            if (isCaveBiome(vanilla)) {
+                return vanilla;
+            }
+        }
 
         if (distance <= 800.0D) {
             return getBiomeOrOcean(FORGOTTEN_FOREST);
