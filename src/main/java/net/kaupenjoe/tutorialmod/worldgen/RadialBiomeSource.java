@@ -169,11 +169,11 @@ public class RadialBiomeSource extends BiomeSource {
             }
         }
 
-        if (distance <= 800.0D) {
+        if (distance <= 1200.0D) {
             return getBiomeOrOcean(FORGOTTEN_FOREST);
         }
 
-        if (distance <= 1000.0D) {
+        if (distance <= 1600.0D) {
             return getBiomeOrOcean(CRAG_GARDENS);
         }
 
