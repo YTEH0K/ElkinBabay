@@ -44,6 +44,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.kaupenjoe.tutorialmod.rift.client.RiftCompassClientState;
 import net.kaupenjoe.tutorialmod.distortion.DistortionEffectManager;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 @Mod(TutorialMod.MOD_ID)
 public class TutorialMod {
@@ -91,6 +97,58 @@ public class TutorialMod {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
 
         }
+    }
+
+    @SubscribeEvent
+    public void onBedUse(PlayerInteractEvent.RightClickBlock event) {
+        Level level = event.getLevel();
+
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+
+        BlockPos clickedPos = event.getPos();
+        BlockState state = level.getBlockState(clickedPos);
+
+        if (!(state.getBlock() instanceof BedBlock)) {
+            return;
+        }
+
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+
+        if (level.isClientSide) {
+            return;
+        }
+
+        BlockPos headPos = state.getValue(BedBlock.PART) == BedPart.HEAD
+                ? clickedPos
+                : clickedPos.relative(state.getValue(BedBlock.FACING));
+
+        BlockState headState = level.getBlockState(headPos);
+
+        if (!(headState.getBlock() instanceof BedBlock)) {
+            return;
+        }
+
+        BlockPos footPos = headPos.relative(
+                headState.getValue(BedBlock.FACING).getOpposite()
+        );
+
+        level.removeBlock(headPos, false);
+        level.removeBlock(footPos, false);
+
+        Vec3 explosionPos = headPos.getCenter();
+
+        level.explode(
+                null,
+                level.damageSources().badRespawnPointExplosion(explosionPos),
+                null,
+                explosionPos,
+                5.0F,
+                true,
+                Level.ExplosionInteraction.BLOCK
+        );
     }
 
     @SubscribeEvent
