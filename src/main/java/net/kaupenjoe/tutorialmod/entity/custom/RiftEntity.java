@@ -54,6 +54,10 @@ public class RiftEntity extends Entity {
         return destinationPos;
     }
 
+    public boolean intersectsPortal(AABB bounds) {
+        return this.getBoundingBox().inflate(0.05D).intersects(bounds);
+    }
+
     public void onPortalEntry() {
         if (!(this.level() instanceof ServerLevel level)) {
             return;
@@ -192,6 +196,10 @@ public class RiftEntity extends Entity {
                         && !candidate.isSpectator()
                         && !(candidate instanceof RiftEntity)
         )) {
+            if (!intersectsPortal(entity.getBoundingBox())) {
+                continue;
+            }
+
             if (entity instanceof ServerPlayer
                     && ModList.get().isLoaded("aeroportals")
                     && AeroPortalsRiftIntegration.isEntityOnAirship(entity)) {

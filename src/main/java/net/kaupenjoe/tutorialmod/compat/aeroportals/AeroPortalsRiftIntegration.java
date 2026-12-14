@@ -71,8 +71,8 @@ public final class AeroPortalsRiftIntegration {
                             OpenedRiftEntity.class,
                             new AABB(hitPos).inflate(6.0D, 4.0D, 2.0D),
                             rift -> rift.isPortalOpen()
-                                    && rift.getBoundingBox().intersects(shipBounds)
-                                    && rift.getBoundingBox().intersects(new AABB(hitPos))
+                                    && rift.intersectsPortal(shipBounds)
+                                    && rift.intersectsPortal(new AABB(hitPos))
                     ).stream().findFirst().orElse(null);
                 }
 

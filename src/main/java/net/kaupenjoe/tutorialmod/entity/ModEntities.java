@@ -32,7 +32,7 @@ public final class ModEntities {
                                     OpenedRiftEntity::new,
                                     MobCategory.MISC
                             )
-                            .sized(11.0F, 2.0F)
+                            .sized(OpenedRiftEntity.LENGTH, OpenedRiftEntity.HEIGHT)
                             .clientTrackingRange(16)
                             .updateInterval(20)
                             .build("opened_rift")

@@ -111,15 +111,19 @@ public final class RiftAfterWaterRenderer {
             UUID uuid = entity.getUUID();
             activeRifts.add(uuid);
 
-            if (entity.distanceToSqr(
-                    cameraPos.x,
-                    cameraPos.y,
-                    cameraPos.z
-            ) > 256.0 * 256.0) {
+            double distanceSquared = entity.distanceToSqr(cameraPos.x, cameraPos.y, cameraPos.z);
+            if (distanceSquared > 256.0 * 256.0) {
                 continue;
             }
 
-            GEOMETRY_CACHE.computeIfAbsent(
+            // Оставляем запас для дымки и вращающихся ветвей естественных разломов.
+            double margin = entity instanceof OpenedRiftEntity ? 1.5D : 5.0D;
+            if (event.getFrustum() != null
+                    && !event.getFrustum().isVisible(entity.getBoundingBox().inflate(margin))) {
+                continue;
+            }
+
+            RiftGeometry geometry = GEOMETRY_CACHE.computeIfAbsent(
                     uuid,
                     id -> generateGeometry(
                             id,
@@ -129,7 +133,15 @@ public final class RiftAfterWaterRenderer {
                     )
             );
 
+            if (geometry.eye != null) {
+                geometry.eye.update(entity.tickCount + partialTick, geometry.phase, distanceSquared);
+            }
             visibleRifts.add(entity);
+        }
+
+        GEOMETRY_CACHE.keySet().retainAll(activeRifts);
+        if (visibleRifts.isEmpty()) {
+            return;
         }
 
         // PASS 0: внешняя энергетическая дымка.
@@ -148,8 +160,7 @@ public final class RiftAfterWaterRenderer {
 
             float age = rift.tickCount + partialTick;
 
-            float pulse =
-                    1.0F + Mth.sin(age * 0.08F) * 0.035F;
+            float pulse = pulse(age);
 
             poseStack.pushPose();
 
@@ -202,8 +213,7 @@ public final class RiftAfterWaterRenderer {
 
             float age = rift.tickCount + partialTick;
 
-            float pulse =
-                    1.0F + Mth.sin(age * 0.08F) * 0.035F;
+            float pulse = geometry.eye == null ? pulse(age) : 1.0F;
 
             poseStack.pushPose();
 
@@ -227,12 +237,11 @@ public final class RiftAfterWaterRenderer {
                 );
             }
 
-            drawSdfPortal(
-                    poseStack,
-                    portalVertices,
-                    geometry.mesh,
-                    pulse
-            );
+            if (geometry.eye != null) {
+                geometry.eye.drawPortal(poseStack.last(), portalVertices);
+            } else {
+                drawSdfPortal(poseStack, portalVertices, geometry.mesh, pulse);
+            }
 
             poseStack.popPose();
         }
@@ -255,8 +264,7 @@ public final class RiftAfterWaterRenderer {
 
             float age = rift.tickCount + partialTick;
 
-            float pulse =
-                    1.0F + Mth.sin(age * 0.08F) * 0.035F;
+            float pulse = geometry.eye == null ? pulse(age) : 1.0F;
 
             poseStack.pushPose();
 
@@ -281,7 +289,9 @@ public final class RiftAfterWaterRenderer {
             }
 
 
-            if (aggressive) {
+            if (geometry.eye != null) {
+                geometry.eye.drawSurface(poseStack.last(), surfaceVertices);
+            } else if (aggressive) {
                 drawSdfTextured(
                         poseStack,
                         surfaceVertices,
@@ -323,10 +333,12 @@ public final class RiftAfterWaterRenderer {
         }
 
         buffers.endBatch(surfaceRenderType);
-
-        GEOMETRY_CACHE.keySet().retainAll(activeRifts);
     }
 
+
+    private static float pulse(float age) {
+        return 1.0F + Mth.sin(age * 0.08F) * 0.035F;
+    }
 
     private static RiftGeometry generateGeometry(
             UUID uuid,
@@ -348,15 +360,13 @@ public final class RiftAfterWaterRenderer {
         geometry.phase = random.nextFloat() * Mth.TWO_PI;
         geometry.rotationOffset = random.nextFloat() * 360.0F;
 
-        Vec3[] mainControls = generateMainControls(
-                random,
-                entityHeight,
-                opened
-        );
+        if (opened) {
+            geometry.eye = new RiftEyeMesh();
+            return geometry;
+        }
 
-        float maxRadius = opened
-                ? 0.82F
-                : Math.min(0.82F, entityWidth * 0.27F);
+        Vec3[] mainControls = generateMainControls(random, entityHeight);
+        float maxRadius = Math.min(0.82F, entityWidth * 0.27F);
 
         geometry.mainPath = createPath(
                 random,
@@ -368,7 +378,7 @@ public final class RiftAfterWaterRenderer {
         );
 
         // Иногда создаём одну или две дополнительные ветви.
-        if (!opened && random.nextFloat() < 0.70F) {
+        if (random.nextFloat() < 0.70F) {
             int branchCount = 1 + random.nextInt(2);
 
             for (int i = 0; i < branchCount; i++) {
@@ -418,16 +428,13 @@ public final class RiftAfterWaterRenderer {
 
     private static Vec3[] generateMainControls(
             Random random,
-            float entityHeight,
-            boolean opened
+            float entityHeight
     ) {
         int controlCount = 6;
 
         Vec3[] controls = new Vec3[controlCount];
 
-        Vec3 axis = opened
-                ? new Vec3(1, 0, 0)
-                : randomDirection(random);
+        Vec3 axis = randomDirection(random);
 
         Vec3 reference = Math.abs(axis.y) < 0.85D
                 ? new Vec3(0, 1, 0)
@@ -436,9 +443,7 @@ public final class RiftAfterWaterRenderer {
         Vec3 side = axis.cross(reference).normalize();
         Vec3 up = axis.cross(side).normalize();
 
-        float halfLength = opened
-                ? 4.9F
-                : Math.min(
+        float halfLength = Math.min(
                 entityHeight * 0.38F,
                 1.25F + 0.25F * (float) Math.abs(axis.y)
         );
@@ -462,11 +467,6 @@ public final class RiftAfterWaterRenderer {
                     (float) random.nextGaussian() * 0.36F * envelope
                             + Mth.cos(t * Mth.TWO_PI + phase)
                             * 0.22F * envelope;
-
-            if (opened) {
-                sideOffset = Mth.clamp(sideOffset, -0.18F, 0.18F);
-                upOffset = Mth.clamp(upOffset, -0.18F, 0.18F);
-            }
 
             controls[i] = axis.scale(longitudinal)
                     .add(side.scale(sideOffset))
@@ -904,6 +904,7 @@ public final class RiftAfterWaterRenderer {
         private float rotationOffset;
         private float phase;
         private RiftSdfMesher.Mesh mesh;
+        private RiftEyeMesh eye;
     }
 
     private static final class RiftPath {
@@ -1109,16 +1110,16 @@ public final class RiftAfterWaterRenderer {
             float age,
             boolean aggressive
     ) {
-        RiftSdfMesher.Mesh mesh = geometry.mesh;
-
-        if (mesh == null || mesh.isEmpty()) {
+        float breathing = 1.0F + Mth.sin(age * 0.035F + geometry.phase) * 0.035F;
+        if (geometry.eye != null) {
+            geometry.eye.drawFog(poseStack.last(), vertices, pulse, breathing);
             return;
         }
 
-        float breathing =
-                1.0F + Mth.sin(
-                        age * 0.035F + geometry.phase
-                ) * 0.035F;
+        RiftSdfMesher.Mesh mesh = geometry.mesh;
+        if (mesh == null || mesh.isEmpty()) {
+            return;
+        }
 
         // Расширяем единую поверхность вдоль её нормалей.
         // Это сохраняет форму объединённого разлома.

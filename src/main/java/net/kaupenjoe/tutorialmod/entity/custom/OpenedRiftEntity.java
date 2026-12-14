@@ -8,9 +8,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.kaupenjoe.tutorialmod.rift.RiftLifetimeSavedData;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class OpenedRiftEntity extends RiftEntity {
 
-    public static final int LIFETIME_TICKS = 20 * 60;
+    public static final int LIFETIME_TICKS = 20 * 60 * 10;
+    public static final int LENGTH = 11;
+    public static final int HEIGHT = 4;
+    public static final double HALF_LENGTH = LENGTH * 0.5D;
+    public static final double HALF_HEIGHT = HEIGHT * 0.5D;
+    public static final double HALF_DEPTH = 0.82D;
 
     private long expiresAt = -1;
 
@@ -35,26 +43,57 @@ public class OpenedRiftEntity extends RiftEntity {
                 && level.getGameTime() < expiresAt;
     }
 
+    // Общее сечение для визуальной модели, телепортации и маркеров кораблей.
+    public static double eyeProfile(double x) {
+        if (Math.abs(x) >= HALF_LENGTH) {
+            return 0.0D;
+        }
+        double c = Math.cos(x * Math.PI / (2.0D * HALF_LENGTH));
+        return c * (0.35D + 0.65D * c);
+    }
+
     @Override
     protected AABB makeBoundingBox() {
         return new AABB(
-                getX() - 5.5D,
+                getX() - HALF_LENGTH,
                 getY(),
-                getZ() - 1.0D,
-                getX() + 5.5D,
-                getY() + 2.0D,
-                getZ() + 1.0D
+                getZ() - HALF_DEPTH,
+                getX() + HALF_LENGTH,
+                getY() + HEIGHT,
+                getZ() + HALF_DEPTH
         );
+    }
+
+    @Override
+    public boolean intersectsPortal(AABB bounds) {
+        // Ближайшая к центру точка AABB лежит в самом широком доступном сечении.
+        double dx = Math.max(0.0D, Math.max(bounds.minX - getX(), getX() - bounds.maxX));
+        double profile = eyeProfile(dx);
+        if (profile == 0.0D) {
+            return false;
+        }
+
+        double centerY = getY() + getBbHeight() * 0.5D;
+        double dy = Math.max(0.0D, Math.max(bounds.minY - centerY, centerY - bounds.maxY));
+        double dz = Math.max(0.0D, Math.max(bounds.minZ - getZ(), getZ() - bounds.maxZ));
+        double y = dy / HALF_HEIGHT;
+        double z = dz / HALF_DEPTH;
+        return y * y + z * z < profile * profile;
     }
 
     @Override
     public Iterable<BlockPos> getPortalMarkerPositions() {
         BlockPos base = this.blockPosition();
-
-        return BlockPos.betweenClosed(
-                base.offset(-5, 0, -1),
-                base.offset(5, 1, 1)
-        );
+        List<BlockPos> positions = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                base.offset(-LENGTH / 2, 0, -1),
+                base.offset(LENGTH / 2, HEIGHT - 1, 1)
+        )) {
+            if (intersectsPortal(new AABB(pos))) {
+                positions.add(pos.immutable());
+            }
+        }
+        return positions;
     }
 
     @Override

@@ -77,7 +77,7 @@ public class RiftSealItem extends Item {
         }
 
         serverPlayer.sendSystemMessage(
-                Component.literal("Разлом открыт на 60 секунд.")
+                Component.literal("Разлом открыт на 10 минут.")
         );
 
         return InteractionResultHolder.success(stack);
