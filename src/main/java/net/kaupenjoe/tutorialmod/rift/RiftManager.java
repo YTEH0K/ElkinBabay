@@ -30,6 +30,7 @@ import net.kaupenjoe.tutorialmod.rift.RiftProtection;
 import net.neoforged.fml.ModList;
 import net.kaupenjoe.tutorialmod.compat.aeroportals.AeroPortalsRiftIntegration;
 import net.kaupenjoe.tutorialmod.rift.RiftLifetimeSavedData;
+import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
 
 import java.util.HashSet;
 import java.util.UUID;
@@ -94,6 +95,7 @@ public final class RiftManager {
 
     @SubscribeEvent
     public void onLevelTick(LevelTickEvent.Post event) {
+
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
@@ -109,6 +111,10 @@ public final class RiftManager {
         // Обновляем таймеры даже тогда, когда в измерении нет игроков.
         // Сам SavedData не загружает чанки.
         RiftLifetimeSavedData.get(level).tick(level);
+
+        if (isPrison) {
+            return;
+        }
 
         List<ServerPlayer> players = level.players();
 
@@ -557,7 +563,7 @@ public final class RiftManager {
     }
 
 
-    @SubscribeEvent
+
     public void onAggressiveRiftTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
@@ -662,7 +668,8 @@ public final class RiftManager {
         }
     }
 
-    private BlockPos findDestination(ServerLevel sourceLevel, boolean isPrison) {
+    private static BlockPos findDestination(ServerLevel sourceLevel, boolean isPrison) {
+
         ResourceKey<Level> targetDimension = isPrison ? Level.OVERWORLD : PRISON_DIMENSION;
         ServerLevel targetLevel = sourceLevel.getServer().getLevel(targetDimension);
         if (targetLevel == null) {
@@ -682,6 +689,75 @@ public final class RiftManager {
         }
 
         return findRandomSafePosition(targetLevel, 0, 0, 220, 300);
+    }
+
+    public static boolean openRift(
+            ServerLevel level,
+            BlockPos anchor
+    ) {
+        if (!level.dimension().equals(PRISON_DIMENSION)) {
+            return false;
+        }
+
+        BlockPos portalPos = anchor.above(3);
+
+        RiftLifetimeSavedData lifetimeData =
+                RiftLifetimeSavedData.get(level);
+
+        for (BlockPos pos : lifetimeData.getActiveRiftPositions()) {
+            if (Math.abs(pos.getX() - portalPos.getX()) <= 10
+                    && Math.abs(pos.getY() - portalPos.getY()) <= 3
+                    && Math.abs(pos.getZ() - portalPos.getZ()) <= 2) {
+                return false;
+            }
+        }
+
+        OpenedRiftEntity rift =
+                ModEntities.OPENED_RIFT.get().create(level);
+
+        if (rift == null) {
+            return false;
+        }
+
+        rift.setPos(
+                portalPos.getX() + 0.5D,
+                portalPos.getY(),
+                portalPos.getZ() + 0.5D
+        );
+
+        for (BlockPos pos : rift.getPortalMarkerPositions()) {
+            if (pos.getY() < level.getMinBuildHeight()
+                    || pos.getY() >= level.getMaxBuildHeight()
+                    || !level.hasChunkAt(pos)
+                    || !level.getWorldBorder().isWithinBounds(pos)
+                    || !level.getBlockState(pos).isAir()) {
+                return false;
+            }
+        }
+
+        BlockPos destination = findDestination(level, true);
+
+        if (destination == null) {
+            return false;
+        }
+
+        rift.setDestination(Level.OVERWORLD, destination);
+        rift.startLifetime(level.getGameTime());
+
+        if (!level.addFreshEntity(rift)) {
+            return false;
+        }
+
+        lifetimeData.registerFixed(
+                rift.getUUID(),
+                rift.blockPosition(),
+                level.getGameTime(),
+                rift.getExpiresAt()
+        );
+
+        rift.ensurePortalMarkers(level);
+
+        return true;
     }
 
     private static BlockPos getSurfacePosition(ServerLevel level, int x, int z) {

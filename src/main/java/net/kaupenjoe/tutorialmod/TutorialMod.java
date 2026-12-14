@@ -251,6 +251,10 @@ public class TutorialMod {
                     ModEntities.AGGRESSIVE_RIFT.get(),
                     AggressiveRiftRenderer::new
             );
+            event.registerEntityRenderer(
+                    ModEntities.OPENED_RIFT.get(),
+                    RiftRenderer::new
+            );
         }
     }
 }

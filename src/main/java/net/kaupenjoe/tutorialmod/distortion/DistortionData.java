@@ -77,7 +77,7 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
 
         overworldTicks -= TICKS_PER_MINUTE;
 
-        return addTenths(1);
+        return addTenths(10);
     }
 
     public boolean tickInPrison() {

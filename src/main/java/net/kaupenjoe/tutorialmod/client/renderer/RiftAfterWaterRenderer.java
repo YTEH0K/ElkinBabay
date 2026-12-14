@@ -24,6 +24,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.kaupenjoe.tutorialmod.entity.custom.AggressiveRiftEntity;
 import net.minecraft.world.entity.Entity;
+import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -123,7 +124,8 @@ public final class RiftAfterWaterRenderer {
                     id -> generateGeometry(
                             id,
                             entity.getBbWidth(),
-                            entity.getBbHeight()
+                            entity.getBbHeight(),
+                            entity instanceof OpenedRiftEntity
                     )
             );
 
@@ -163,11 +165,13 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            poseStack.mulPose(
-                    Axis.YP.rotationDegrees(
-                            geometry.rotationOffset + age * 0.10F
-                    )
-            );
+            if (!(rift instanceof OpenedRiftEntity)) {
+                poseStack.mulPose(
+                        Axis.YP.rotationDegrees(
+                                geometry.rotationOffset + age * 0.10F
+                        )
+                );
+            }
 
             drawFogLayers(
                     poseStack,
@@ -215,11 +219,13 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            poseStack.mulPose(
-                    Axis.YP.rotationDegrees(
-                            geometry.rotationOffset + age * 0.10F
-                    )
-            );
+            if (!(rift instanceof OpenedRiftEntity)) {
+                poseStack.mulPose(
+                        Axis.YP.rotationDegrees(
+                                geometry.rotationOffset + age * 0.10F
+                        )
+                );
+            }
 
             drawSdfPortal(
                     poseStack,
@@ -266,11 +272,13 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            poseStack.mulPose(
-                    Axis.YP.rotationDegrees(
-                            geometry.rotationOffset + age * 0.10F
-                    )
-            );
+            if (!(rift instanceof OpenedRiftEntity)) {
+                poseStack.mulPose(
+                        Axis.YP.rotationDegrees(
+                                geometry.rotationOffset + age * 0.10F
+                        )
+                );
+            }
 
 
             if (aggressive) {
@@ -323,7 +331,8 @@ public final class RiftAfterWaterRenderer {
     private static RiftGeometry generateGeometry(
             UUID uuid,
             float entityWidth,
-            float entityHeight
+            float entityHeight,
+            boolean opened
     ) {
         long seed =
                 uuid.getMostSignificantBits()
@@ -341,13 +350,13 @@ public final class RiftAfterWaterRenderer {
 
         Vec3[] mainControls = generateMainControls(
                 random,
-                entityHeight
+                entityHeight,
+                opened
         );
 
-        float maxRadius = Math.min(
-                0.82F,
-                entityWidth * 0.27F
-        );
+        float maxRadius = opened
+                ? 0.82F
+                : Math.min(0.82F, entityWidth * 0.27F);
 
         geometry.mainPath = createPath(
                 random,
@@ -359,7 +368,7 @@ public final class RiftAfterWaterRenderer {
         );
 
         // Иногда создаём одну или две дополнительные ветви.
-        if (random.nextFloat() < 0.70F) {
+        if (!opened && random.nextFloat() < 0.70F) {
             int branchCount = 1 + random.nextInt(2);
 
             for (int i = 0; i < branchCount; i++) {
@@ -409,24 +418,27 @@ public final class RiftAfterWaterRenderer {
 
     private static Vec3[] generateMainControls(
             Random random,
-            float entityHeight
+            float entityHeight,
+            boolean opened
     ) {
         int controlCount = 6;
 
         Vec3[] controls = new Vec3[controlCount];
 
-        // Случайное направление основной оси.
-        Vec3 axis = randomDirection(random);
+        Vec3 axis = opened
+                ? new Vec3(1, 0, 0)
+                : randomDirection(random);
 
         Vec3 reference = Math.abs(axis.y) < 0.85D
                 ? new Vec3(0, 1, 0)
                 : new Vec3(1, 0, 0);
 
-        // Два направления, перпендикулярных основной оси.
         Vec3 side = axis.cross(reference).normalize();
         Vec3 up = axis.cross(side).normalize();
 
-        float halfLength = Math.min(
+        float halfLength = opened
+                ? 4.9F
+                : Math.min(
                 entityHeight * 0.38F,
                 1.25F + 0.25F * (float) Math.abs(axis.y)
         );
@@ -436,24 +448,25 @@ public final class RiftAfterWaterRenderer {
         for (int i = 0; i < controlCount; i++) {
             float t = i / (float) (controlCount - 1);
 
-            // Координата вдоль главной оси всегда возрастает.
             double longitudinal =
                     -halfLength + 2.0D * halfLength * t;
 
             float envelope = Mth.sin(t * Mth.PI);
 
-            // Случайные пространственные отклонения.
             float sideOffset =
-                    (float) random.nextGaussian()
-                            * 0.36F * envelope
+                    (float) random.nextGaussian() * 0.36F * envelope
                             + Mth.sin(t * Mth.TWO_PI + phase)
                             * 0.22F * envelope;
 
             float upOffset =
-                    (float) random.nextGaussian()
-                            * 0.36F * envelope
+                    (float) random.nextGaussian() * 0.36F * envelope
                             + Mth.cos(t * Mth.TWO_PI + phase)
                             * 0.22F * envelope;
+
+            if (opened) {
+                sideOffset = Mth.clamp(sideOffset, -0.18F, 0.18F);
+                upOffset = Mth.clamp(upOffset, -0.18F, 0.18F);
+            }
 
             controls[i] = axis.scale(longitudinal)
                     .add(side.scale(sideOffset))

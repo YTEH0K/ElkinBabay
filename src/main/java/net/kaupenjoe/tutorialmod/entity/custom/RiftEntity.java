@@ -71,47 +71,42 @@ public class RiftEntity extends Entity {
             return;
         }
 
-        BlockPos base = this.blockPosition();
-
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = 0; dy < 4; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    BlockPos markerPos = base.offset(dx, dy, dz);
-
-                    if (level.getBlockState(markerPos).isAir()) {
-                        level.setBlock(
-                                markerPos,
-                                ModBlocks.RIFT_MARKER.get().defaultBlockState(),
-                                3
-                        );
-                    }
-                }
+        for (BlockPos markerPos : getPortalMarkerPositions()) {
+            if (level.getBlockState(markerPos).isAir()) {
+                level.setBlock(
+                        markerPos,
+                        ModBlocks.RIFT_MARKER.get().defaultBlockState(),
+                        3
+                );
             }
         }
     }
 
     private void removePortalMarkers(ServerLevel level) {
-        BlockPos base = this.blockPosition();
+        for (BlockPos markerPos : getPortalMarkerPositions()) {
+            if (level.getBlockState(markerPos)
+                    .is(ModBlocks.RIFT_MARKER.get())) {
 
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = 0; dy < 4; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    BlockPos markerPos = base.offset(dx, dy, dz);
-
-                    if (level.getBlockState(markerPos).is(ModBlocks.RIFT_MARKER.get())) {
-                        level.setBlock(
-                                markerPos,
-                                Blocks.AIR.defaultBlockState(),
-                                3
-                        );
-                    }
-                }
+                level.setBlock(
+                        markerPos,
+                        Blocks.AIR.defaultBlockState(),
+                        3
+                );
             }
         }
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    }
+
+    public Iterable<BlockPos> getPortalMarkerPositions() {
+        BlockPos base = this.blockPosition();
+
+        return BlockPos.betweenClosed(
+                base.offset(-1, 0, -1),
+                base.offset(1, 3, 1)
+        );
     }
 
     @Override

@@ -30,6 +30,22 @@ public final class RiftLifetimeSavedData extends SavedData {
 
     private static final double PLAYER_RADIUS = 200.0D;
 
+    public void registerFixed(
+            UUID uuid,
+            BlockPos pos,
+            long gameTime,
+            long expiresAt
+    ) {
+        registerIfMissing(uuid, pos, gameTime);
+
+        RiftRecord record = records.get(uuid);
+
+        if (record.expiresAt != expiresAt) {
+            record.expiresAt = expiresAt;
+            setDirty();
+        }
+    }
+
     private static final SavedData.Factory<RiftLifetimeSavedData> FACTORY =
             new SavedData.Factory<>(
                     RiftLifetimeSavedData::new,
@@ -40,6 +56,7 @@ public final class RiftLifetimeSavedData extends SavedData {
     private final Map<UUID, RiftRecord> records = new HashMap<>();
 
     private static final class RiftRecord {
+        private long expiresAt = -1;
         private final int x;
         private final int y;
         private final int z;
@@ -123,6 +140,10 @@ public final class RiftLifetimeSavedData extends SavedData {
                     riftTag.getBoolean("Expired")
             );
 
+            record.expiresAt = riftTag.contains("ExpiresAt")
+                    ? riftTag.getLong("ExpiresAt")
+                    : -1;
+
             data.records.put(uuid, record);
         }
 
@@ -157,6 +178,8 @@ public final class RiftLifetimeSavedData extends SavedData {
             );
 
             riftTag.putBoolean("Expired", record.expired);
+
+            riftTag.putLong("ExpiresAt", record.expiresAt);
 
             list.add(riftTag);
         }
@@ -250,6 +273,21 @@ public final class RiftLifetimeSavedData extends SavedData {
             RiftRecord record = entry.getValue();
 
             if (record.expired) {
+                continue;
+            }
+
+            if (record.expiresAt >= 0) {
+                if (gameTime >= record.expiresAt) {
+                    record.expired = true;
+                    changed = true;
+
+                    Entity entity = level.getEntity(uuid);
+
+                    if (entity instanceof RiftEntity rift && rift.isAlive()) {
+                        rift.discard();
+                    }
+                }
+
                 continue;
             }
 

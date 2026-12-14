@@ -1,4 +1,5 @@
 package net.kaupenjoe.tutorialmod.compat.aeroportals;
+import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
 
 import com.breakinblocks.aeroportals.api.AeroPortalType;
 import com.breakinblocks.aeroportals.api.AeroPortalsApi;
@@ -57,8 +58,23 @@ public final class AeroPortalsRiftIntegration {
                 AABB searchBounds = new AABB(hitPos).inflate(2.0D, 4.0D, 2.0D);
 
                 RiftEntity normalRift = sourceLevel.getEntitiesOfClass(
-                        RiftEntity.class, searchBounds, Entity::isAlive
+                        RiftEntity.class,
+                        searchBounds,
+                        rift -> rift.isAlive()
+                                && !(rift instanceof OpenedRiftEntity)
                 ).stream().findFirst().orElse(null);
+
+                if (normalRift == null) {
+                    AABB shipBounds = AabbUtil.worldAabb(sub);
+
+                    normalRift = sourceLevel.getEntitiesOfClass(
+                            OpenedRiftEntity.class,
+                            new AABB(hitPos).inflate(6.0D, 4.0D, 2.0D),
+                            rift -> rift.isPortalOpen()
+                                    && rift.getBoundingBox().intersects(shipBounds)
+                                    && rift.getBoundingBox().intersects(new AABB(hitPos))
+                    ).stream().findFirst().orElse(null);
+                }
 
                 if (normalRift == null || normalRift.getDestinationDimension() == null
                         || normalRift.getDestinationPos() == null) {

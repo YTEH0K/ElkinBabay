@@ -70,65 +70,7 @@ public class AggressiveRiftEntity extends Entity {
     public void tick() {
         super.tick();
 
-        if (!(this.level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-
-        if (remainingTicks == 0) {
-            this.discard();
-            return;
-        }
-
-        int elapsedTicks = DURATION_TICKS - remainingTicks;
-        applyPullAndTethers(serverLevel, elapsedTicks);
-
-        if (elapsedTicks % 20 == 0) {
-            serverLevel.playSound(
-                    null,
-                    this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.BELL_RESONATE,
-                    SoundSource.AMBIENT,
-                    6.0F, 0.65F
-            );
-        }
-
-        if (elapsedTicks == 0 || elapsedTicks == 60) {
-            serverLevel.playSound(
-                    null,
-                    this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.LIGHTNING_BOLT_THUNDER,
-                    SoundSource.WEATHER,
-                    6.0F, 0.75F
-            );
-        }
-
-        if (elapsedTicks % 2 == 0) {
-            double rotation = elapsedTicks * 0.35D;
-
-            for (int i = 0; i < 4; i++) {
-                double angle = rotation + i * Math.PI / 2.0D;
-                double particleX = this.getX() + Math.cos(angle) * 1.2D;
-                double particleZ = this.getZ() + Math.sin(angle) * 1.2D;
-                double particleY = this.getY() + 0.5D + (i % 2) * 1.2D;
-
-                serverLevel.sendParticles(
-                        RED_TETHER,
-                        particleX, particleY, particleZ,
-                        2, 0.05D, 0.1D, 0.05D, 0.01D
-                );
-            }
-        }
-
-        if (elapsedTicks % 5 == 0) {
-            serverLevel.sendParticles(
-                    RED_CORE,
-                    this.getX(), this.getY() + 1.5D, this.getZ(),
-                    4, 0.7D, 1.0D, 0.7D, 0.015D
-            );
-        }
-
-        if (--remainingTicks == 0) {
-            RiftManager.finishAggressiveRift(serverLevel, this);
+        if (!this.level().isClientSide) {
             this.discard();
         }
     }
