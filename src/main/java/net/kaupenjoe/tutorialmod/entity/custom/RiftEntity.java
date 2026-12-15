@@ -151,7 +151,9 @@ public class RiftEntity extends Entity {
         super.tick();
 
         if (this.level().isClientSide) {
-            spawnAmbientParticles();
+            if (!(this instanceof OpenedRiftEntity)) {
+                spawnAmbientParticles();
+            }
             return;
         }
 

@@ -117,27 +117,11 @@ final class RiftEyeMesh {
     }
 
     void drawSurface(PoseStack.Pose pose, VertexConsumer out) {
-        drawLayer(pose, out, detail.indices, 1.0F, 0.0F, 190, 225, 205, 255);
-    }
-
-    void drawFog(PoseStack.Pose pose, VertexConsumer out, float pulse, float breathing) {
-        int[] indices = detail == NEAR ? MEDIUM.indices : FAR.indices;
-        float offset = DEPTH * breathing;
-        drawLayer(pose, out, indices, pulse, offset * 1.25F, 14, 135, 130, 180);
-        drawLayer(pose, out, indices, pulse, offset * 0.75F, 24, 160, 145, 210);
-        drawLayer(pose, out, indices, pulse, offset * 0.25F, 40, 195, 180, 235);
-    }
-
-    private void drawLayer(PoseStack.Pose pose, VertexConsumer out, int[] indices,
-                           float pulse, float offset, int alpha, int red, int green, int blue) {
-        float sx = pulse * (1.0F + offset / LENGTH);
-        float sy = pulse * (1.0F + offset / HEIGHT);
-        float sz = pulse * (1.0F + offset / DEPTH);
-        for (int k : indices) {
+        for (int k : detail.indices) {
             int i = k / SIDES;
             Vec3 normal = NORMALS[k];
-            out.addVertex(pose, RINGS[i].x * sx, y[k] * sy, z[k] * sz)
-                    .setColor(red, green, blue, alpha)
+            out.addVertex(pose, RINGS[i].x, y[k], z[k])
+                    .setColor(225, 205, 255, 190)
                     .setUv(u[i], v[k])
                     .setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(LightTexture.FULL_BRIGHT)

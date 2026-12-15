@@ -3,11 +3,14 @@ package net.kaupenjoe.tutorialmod.distortion;
 
 import net.kaupenjoe.tutorialmod.TutorialMod;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -110,7 +113,7 @@ public final class DistortionEffectManager {
 
         if (data.isDistortionDeathPending()) {
             applyDeathCountdownEffects(player, 2);
-            player.kill();
+            killFromDistortion(player);
             return;
         }
 
@@ -138,7 +141,7 @@ public final class DistortionEffectManager {
             );
 
             if (data.tickDeathCountdown()) {
-                player.kill();
+                killFromDistortion(player);
             }
         }
     }
@@ -293,6 +296,35 @@ public final class DistortionEffectManager {
         } else {
             instance.removeModifier(modifierId);
         }
+    }
+
+    static void clearExpiredEffects(ServerPlayer player, int current, boolean countdown) {
+        if (countdown || current < DISTORTION_80) {
+            removeShortEffect(player, MobEffects.DARKNESS);
+        }
+        if (countdown) {
+            removeShortEffect(player, MobEffects.BLINDNESS);
+        }
+    }
+
+    private static void removeShortEffect(ServerPlayer player, Holder<MobEffect> effect) {
+        MobEffectInstance active = player.getEffect(effect);
+        if (active != null && !active.isVisible() && !active.showIcon() && !active.isAmbient()
+                && active.getAmplifier() == 0 && active.getDuration() > 0
+                && active.getDuration() <= DARKNESS_DURATION_TICKS + DEATH_EFFECT_EXTRA_TICKS) {
+            player.removeEffect(effect);
+        }
+    }
+
+    private static void killFromDistortion(ServerPlayer player) {
+        // Сохраняем механику LivingEntity.kill(), меняя сообщение только для этой смерти.
+        DamageSource source = new DamageSource(player.damageSources().genericKill().typeHolder()) {
+            @Override
+            public Component getLocalizedDeathMessage(LivingEntity victim) {
+                return Component.translatable("death.attack.tutorialmod.distortion", victim.getDisplayName());
+            }
+        };
+        player.hurt(source, Float.MAX_VALUE);
     }
 
     private static void applyDeathCountdownEffects(

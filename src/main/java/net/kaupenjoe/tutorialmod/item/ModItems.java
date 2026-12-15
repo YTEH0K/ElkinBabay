@@ -19,6 +19,8 @@ public class ModItems {
     public static final DeferredItem<Item> PIPE = ITEMS.register("pipe",
             () -> new PipeItem(new Item.Properties()));
 
+    public static final DeferredItem<Item> AMBER_DRUSE = ITEMS.registerSimpleItem("amber_druse");
+
     public static final DeferredItem<Item> RIFT_SEAL =
             ITEMS.register("rift_seal",
                     () -> new RiftSealItem(

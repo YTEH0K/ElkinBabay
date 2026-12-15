@@ -2,6 +2,7 @@ package net.kaupenjoe.tutorialmod.distortion;
 
 import net.kaupenjoe.tutorialmod.distortion.network.DistortionNetwork;
 import net.kaupenjoe.tutorialmod.rift.RiftManager;
+import net.kaupenjoe.tutorialmod.worldgen.PrisonWinter;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
@@ -33,9 +34,14 @@ public final class DistortionManager {
                     ModAttachments.DISTORTION.get()
             );
 
-            boolean changed = overworld
-                    ? data.tickInOverworld()
-                    : data.tickInPrison();
+            boolean changed;
+            if (overworld) {
+                changed = data.tickInOverworld();
+            } else if (PrisonWinter.contains(level, player.blockPosition())) {
+                changed = data.tickInWinter();
+            } else {
+                changed = data.tickInPrison();
+            }
 
             if (changed) {
                 DistortionNetwork.sync(

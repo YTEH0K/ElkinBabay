@@ -21,6 +21,7 @@
   "tooltip.tutorialmod.chisel": "Press §eShift§r for more Information",
   "tooltip.tutorialmod.radish.tooltip": "Tastes really great!",
   "entity.tutorialmod.rift": "Rift",
+  "item.tutorialmod.amber_druse": "Amber Cluster",
   "item.tutorialmod.rift_seal": "Rift Seal",
   "tooltip.tutorialmod.rift_seal": "Protects you from an aggressive rift for 8 seconds.",
   "message.tutorialmod.rift.seal_activated": "The seal breaks the aggressive rift connection to you.",
@@ -30,5 +31,9 @@
   "tooltip.tutorialmod.rift_compass.target": "Dimension: %s",
   "tooltip.tutorialmod.rift_compass.coordinates": "Coordinates: %s, %s, %s",
   "tooltip.tutorialmod.rift_compass.overworld": "Overworld",
+  "death.attack.tutorialmod.distortion": "%1$s has exhausted The Contemplator's patience",
+  "command.tutorialmod.distortion.level": "Distortion is now %s out of 100.",
+  "command.tutorialmod.distortion.maximum": "Distortion reached %s out of 100. Your character will die within 3 seconds!",
+  "command.tutorialmod.distortion.precision": "Use at most one decimal place.",
   "tooltip.tutorialmod.rift_compass.prison": "Prison"
 }

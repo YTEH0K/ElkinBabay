@@ -15,6 +15,7 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
     private int distortionTenths;
     private int overworldTicks;
     private int prisonTicks;
+    private int winterTicks;
 
     private int darknessCycleTicks;
     private int deathCountdownTicks = -1;
@@ -27,6 +28,20 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
 
     public int getDistortionTenths() {
         return distortionTenths;
+    }
+
+    // Установка точного значения начинает новую минуту пассивного изменения.
+    void setTenths(int value) {
+        int delta = Math.clamp(value, 0, MAX_DISTORTION) - distortionTenths;
+        if (delta > 0) {
+            addTenths(delta);
+        } else if (delta < 0) {
+            removeTenths(-delta);
+        }
+        overworldTicks = 0;
+        prisonTicks = 0;
+        winterTicks = 0;
+        darknessCycleTicks = 0;
     }
 
     public boolean addTenths(int amount) {
@@ -90,6 +105,16 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
         prisonTicks -= TICKS_PER_MINUTE;
 
         return removeTenths(10);
+    }
+
+    // Время по обе стороны границы накапливается независимо.
+    public boolean tickInWinter() {
+        if (++winterTicks < TICKS_PER_MINUTE) {
+            return false;
+        }
+
+        winterTicks -= TICKS_PER_MINUTE;
+        return addTenths(5);
     }
 
     public boolean tickDarknessCycle() {
@@ -212,6 +237,7 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
         tag.putInt("DistortionTenths", distortionTenths);
         tag.putInt("OverworldTicks", overworldTicks);
         tag.putInt("PrisonTicks", prisonTicks);
+        tag.putInt("WinterTicks", winterTicks);
 
         tag.putInt("DarknessCycleTicks", darknessCycleTicks);
         tag.putInt("DeathCountdownTicks", deathCountdownTicks);
@@ -239,6 +265,8 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
                 0,
                 Math.min(TICKS_PER_MINUTE - 1, tag.getInt("PrisonTicks"))
         );
+
+        winterTicks = Math.clamp(tag.getInt("WinterTicks"), 0, TICKS_PER_MINUTE - 1);
 
         darknessCycleTicks = Math.max(
                 0,

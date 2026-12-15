@@ -5,6 +5,7 @@ import net.kaupenjoe.tutorialmod.block.ModBlocks;
 import net.kaupenjoe.tutorialmod.client.renderer.RiftRenderer;
 import net.kaupenjoe.tutorialmod.entity.ModEntities;
 import net.kaupenjoe.tutorialmod.item.ModCreativeModeTabs;
+import net.kaupenjoe.tutorialmod.compat.thaumaturge.AmberDruseRecipe;
 import net.kaupenjoe.tutorialmod.item.ModItems;
 import net.kaupenjoe.tutorialmod.rift.RiftManager;
 import net.kaupenjoe.tutorialmod.worldgen.ModWorldgen;
@@ -30,6 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.kaupenjoe.tutorialmod.client.renderer.AggressiveRiftRenderer;
+import net.kaupenjoe.tutorialmod.distortion.DistortionCommands;
 import net.kaupenjoe.tutorialmod.distortion.DistortionManager;
 import net.kaupenjoe.tutorialmod.distortion.ModAttachments;
 import net.kaupenjoe.tutorialmod.distortion.network.DistortionNetwork;
@@ -63,6 +65,7 @@ public class TutorialMod {
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new RiftManager());
         NeoForge.EVENT_BUS.register(new DistortionManager());
+        NeoForge.EVENT_BUS.addListener(DistortionCommands::register);
         NeoForge.EVENT_BUS.register(new DistortionEffectManager());
 
         ModAttachments.register(modEventBus);
@@ -71,6 +74,7 @@ public class TutorialMod {
 
         ModCreativeModeTabs.register(modEventBus);
         ModItems.register(modEventBus);
+        AmberDruseRecipe.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModEntities.register(modEventBus);
         ModWorldgen.register(modEventBus);
@@ -92,6 +96,7 @@ public class TutorialMod {
 
             event.accept(ModItems.RIFT_SEAL);
             event.accept(ModItems.RIFT_COMPASS);
+            event.accept(ModItems.AMBER_DRUSE);
         }
 
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {

@@ -117,7 +117,7 @@ public final class RiftAfterWaterRenderer {
             }
 
             // Оставляем запас для дымки и вращающихся ветвей естественных разломов.
-            double margin = entity instanceof OpenedRiftEntity ? 1.5D : 5.0D;
+            double margin = entity instanceof OpenedRiftEntity ? 0.25D : 5.0D;
             if (event.getFrustum() != null
                     && !event.getFrustum().isVisible(entity.getBoundingBox().inflate(margin))) {
                 continue;
@@ -147,9 +147,16 @@ public final class RiftAfterWaterRenderer {
         // PASS 0: внешняя энергетическая дымка.
         RenderType fogRenderType = RiftFogRenderTypes.ADDITIVE_FOG;
 
-        VertexConsumer fogVertices = buffers.getBuffer(fogRenderType);
+        VertexConsumer fogVertices = null;
 
         for (Entity rift : visibleRifts) {
+            if (rift instanceof OpenedRiftEntity) {
+                continue;
+            }
+            if (fogVertices == null) {
+                fogVertices = buffers.getBuffer(fogRenderType);
+            }
+
             boolean aggressive = rift instanceof AggressiveRiftEntity;
 
             RiftGeometry geometry = GEOMETRY_CACHE.get(rift.getUUID());
@@ -176,13 +183,7 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            if (!(rift instanceof OpenedRiftEntity)) {
-                poseStack.mulPose(
-                        Axis.YP.rotationDegrees(
-                                geometry.rotationOffset + age * 0.10F
-                        )
-                );
-            }
+            poseStack.mulPose(Axis.YP.rotationDegrees(geometry.rotationOffset + age * 0.10F));
 
             drawFogLayers(
                     poseStack,
@@ -196,7 +197,9 @@ public final class RiftAfterWaterRenderer {
             poseStack.popPose();
         }
 
-        buffers.endBatch(fogRenderType);
+        if (fogVertices != null) {
+            buffers.endBatch(fogRenderType);
+        }
 
         // PASS 1: внутренняя оболочка портала.
         VertexConsumer portalVertices =
@@ -1111,10 +1114,6 @@ public final class RiftAfterWaterRenderer {
             boolean aggressive
     ) {
         float breathing = 1.0F + Mth.sin(age * 0.035F + geometry.phase) * 0.035F;
-        if (geometry.eye != null) {
-            geometry.eye.drawFog(poseStack.last(), vertices, pulse, breathing);
-            return;
-        }
 
         RiftSdfMesher.Mesh mesh = geometry.mesh;
         if (mesh == null || mesh.isEmpty()) {

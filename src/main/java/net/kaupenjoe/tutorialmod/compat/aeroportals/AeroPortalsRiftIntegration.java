@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -69,7 +70,7 @@ public final class AeroPortalsRiftIntegration {
 
                     normalRift = sourceLevel.getEntitiesOfClass(
                             OpenedRiftEntity.class,
-                            new AABB(hitPos).inflate(6.0D, 4.0D, 2.0D),
+                            new AABB(hitPos).inflate(OpenedRiftEntity.HALF_LENGTH, 4.0D, 2.0D),
                             rift -> rift.isPortalOpen()
                                     && rift.intersectsPortal(shipBounds)
                                     && rift.intersectsPortal(new AABB(hitPos))
@@ -204,6 +205,12 @@ public final class AeroPortalsRiftIntegration {
 
     public static boolean isEntityOnAirship(Entity entity) {
         return Sable.HELPER.getTrackingOrVehicleSubLevel(entity) != null;
+    }
+
+    public static BlockPos getWorldBlockPosition(Level level, BlockPos pos) {
+        Vec3 center = pos.getCenter();
+        Vec3 world = Sable.HELPER.projectOutOfSubLevel(level, center);
+        return world == center ? pos : BlockPos.containing(world);
     }
 
     public static Vec3 getEntityWorldPosition(Entity entity) {

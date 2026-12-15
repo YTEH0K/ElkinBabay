@@ -707,7 +707,7 @@ public final class RiftManager {
                 RiftLifetimeSavedData.get(level);
 
         for (BlockPos pos : lifetimeData.getActiveRiftPositions()) {
-            if (Math.abs(pos.getX() - portalPos.getX()) <= 10
+            if (Math.abs(pos.getX() - portalPos.getX()) < OpenedRiftEntity.LENGTH
                     && Math.abs(pos.getY() - portalPos.getY()) <= 5
                     && Math.abs(pos.getZ() - portalPos.getZ()) <= 2) {
                 return false;

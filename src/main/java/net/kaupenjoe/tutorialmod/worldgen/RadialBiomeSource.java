@@ -127,10 +127,6 @@ public class RadialBiomeSource extends BiomeSource {
         double blockY = y * 4.0D;
         double blockZ = z * 4.0D;
 
-        double distance = Math.sqrt(
-                blockX * blockX + blockZ * blockZ
-        );
-
         if (blockY <= 40.0D) {
             Climate.TargetPoint climate = sampler.sample(x, y, z);
 
@@ -169,11 +165,11 @@ public class RadialBiomeSource extends BiomeSource {
             }
         }
 
-        if (distance <= 1200.0D) {
+        if (blockX * blockX + blockZ * blockZ <= 1200.0D * 1200.0D) {
             return getBiomeOrOcean(FORGOTTEN_FOREST);
         }
 
-        if (distance <= 1600.0D) {
+        if (!PrisonWinter.contains(blockX, blockZ)) {
             return getBiomeOrOcean(CRAG_GARDENS);
         }
 

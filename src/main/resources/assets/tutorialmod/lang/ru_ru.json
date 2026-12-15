@@ -4,6 +4,7 @@
   "message.tutorialmod.rift.to_prison": "Вы вернулись в убежище.",
   "message.tutorialmod.rift.no_destination": "Разлом не смог найти безопасное место для перехода.",
   "entity.tutorialmod.rift": "Разлом",
+  "item.tutorialmod.amber_druse": "Янтарная друза",
   "item.tutorialmod.rift_seal": "Печать разлома",
   "tooltip.tutorialmod.rift_seal": "Защищает от агрессивного разлома на 8 секунд.",
   "message.tutorialmod.rift.seal_activated": "Печать разрывает связь с агрессивным разломом.",
@@ -13,5 +14,9 @@
   "tooltip.tutorialmod.rift_compass.target": "Измерение: %s",
   "tooltip.tutorialmod.rift_compass.coordinates": "Координаты: %s, %s, %s",
   "tooltip.tutorialmod.rift_compass.overworld": "Верхний мир",
+  "death.attack.tutorialmod.distortion": "%1$s исчерпал терпение Созирцателя",
+  "command.tutorialmod.distortion.level": "Искажение теперь %s из 100.",
+  "command.tutorialmod.distortion.maximum": "Искажение достигло %s из 100. До гибели персонажа не более 3 секунд!",
+  "command.tutorialmod.distortion.precision": "Укажи число с точностью до одной десятой.",
   "tooltip.tutorialmod.rift_compass.prison": "Тюрьма"
 }

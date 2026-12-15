@@ -22,6 +22,11 @@ repositories {
     mavenLocal()
 
     maven {
+        url = "https://cursemaven.com"
+        content { includeModule("curse.maven", "thaumaturge-1628024") }
+    }
+
+    maven {
         url = "https://maven.breakinblocks.com/releases"
         content {
             includeGroup("com.breakinblocks.aeroportals")
@@ -136,6 +141,11 @@ configurations {
 }
 
 dependencies {
+
+    // Thaumaturge 1.1.0 provides the crystal aspect API. It is optional at runtime.
+    compileOnly("curse.maven:thaumaturge-1628024:9452543") {
+        transitive = false
+    }
 
     compileOnly("com.breakinblocks.aeroportals:aeroportals:1.21.1-1.3.0") {
         transitive = false
