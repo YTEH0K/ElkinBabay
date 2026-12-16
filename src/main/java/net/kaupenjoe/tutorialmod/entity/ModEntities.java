@@ -2,6 +2,7 @@ package net.kaupenjoe.tutorialmod.entity;
 
 import net.kaupenjoe.tutorialmod.TutorialMod;
 import net.kaupenjoe.tutorialmod.entity.custom.RiftEntity;
+import net.kaupenjoe.tutorialmod.entity.custom.ReturnRiftEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -24,6 +25,14 @@ public final class ModEntities {
                     .updateInterval(20)
                     .build("rift")
     );
+
+    public static final Supplier<EntityType<ReturnRiftEntity>> RETURN_RIFT =
+            ENTITY_TYPES.register("return_rift",
+                    () -> EntityType.Builder.<ReturnRiftEntity>of(ReturnRiftEntity::new, MobCategory.MISC)
+                            .sized(ReturnRiftEntity.SIZE, ReturnRiftEntity.SIZE)
+                            .clientTrackingRange(12)
+                            .updateInterval(20)
+                            .build("return_rift"));
 
     public static final Supplier<EntityType<OpenedRiftEntity>> OPENED_RIFT =
             ENTITY_TYPES.register(

@@ -1,7 +1,6 @@
 
 package net.kaupenjoe.tutorialmod.entity.custom;
 
-import net.kaupenjoe.tutorialmod.rift.RiftManager;
 import net.kaupenjoe.tutorialmod.rift.RiftLifetimeSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -52,6 +51,15 @@ public class RiftEntity extends Entity {
 
     public BlockPos getDestinationPos() {
         return destinationPos;
+    }
+
+    // Called only for an actual crossing, never for every tick of an empty portal.
+    public BlockPos resolveDestination(ServerLevel target) {
+        return getDestinationPos();
+    }
+
+    protected boolean intersectsPortal(Entity entity) {
+        return intersectsPortal(entity.getBoundingBox());
     }
 
     public boolean intersectsPortal(AABB bounds) {
@@ -151,7 +159,7 @@ public class RiftEntity extends Entity {
         super.tick();
 
         if (this.level().isClientSide) {
-            if (!(this instanceof OpenedRiftEntity)) {
+            if (!(this instanceof FixedRiftEntity)) {
                 spawnAmbientParticles();
             }
             return;
@@ -198,7 +206,7 @@ public class RiftEntity extends Entity {
                         && !candidate.isSpectator()
                         && !(candidate instanceof RiftEntity)
         )) {
-            if (!intersectsPortal(entity.getBoundingBox())) {
+            if (!intersectsPortal(entity)) {
                 continue;
             }
 
@@ -208,11 +216,16 @@ public class RiftEntity extends Entity {
                 continue;
             }
 
+            BlockPos destination = resolveDestination(targetLevel);
+            if (destination == null) {
+                continue;
+            }
+
             boolean teleported = entity.teleportTo(
                     targetLevel,
-                    this.destinationPos.getX() + 0.5D,
-                    this.destinationPos.getY(),
-                    this.destinationPos.getZ() + 0.5D,
+                    destination.getX() + 0.5D,
+                    destination.getY(),
+                    destination.getZ() + 0.5D,
                     Set.of(),
                     entity.getYRot(),
                     entity.getXRot()
@@ -224,19 +237,8 @@ public class RiftEntity extends Entity {
 
             entity.setDeltaMovement(Vec3.ZERO);
 
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer) {
                 onPortalEntry();
-
-                String messageKey =
-                        this.destinationDimension.equals(
-                                RiftManager.PRISON_DIMENSION
-                        )
-                                ? "message.tutorialmod.rift.to_prison"
-                                : "message.tutorialmod.rift.to_overworld";
-
-                player.sendSystemMessage(
-                        net.minecraft.network.chat.Component.translatable(messageKey)
-                );
             }
         }
     }

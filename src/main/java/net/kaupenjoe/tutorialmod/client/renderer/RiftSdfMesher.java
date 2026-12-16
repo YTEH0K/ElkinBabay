@@ -99,6 +99,10 @@ final class RiftSdfMesher {
     }
 
     static Mesh build(List<PathData> paths) {
+        return build(paths, GRID_STEP);
+    }
+
+    static Mesh build(List<PathData> paths, double gridStep) {
         if (paths.isEmpty()) {
             return Mesh.empty(0.0F);
         }
@@ -168,7 +172,7 @@ final class RiftSdfMesher {
         // и добавляем запас для границ объёмной сетки.
         maxRadius *= 1.155D;
 
-        double padding = maxRadius + GRID_STEP * 2.0D;
+        double padding = maxRadius + gridStep * 2.0D;
 
         minX -= padding;
         minY -= padding;
@@ -180,17 +184,17 @@ final class RiftSdfMesher {
 
         int sizeX = Math.max(
                 2,
-                (int) Math.ceil((maxX - minX) / GRID_STEP)
+                (int) Math.ceil((maxX - minX) / gridStep)
         );
 
         int sizeY = Math.max(
                 2,
-                (int) Math.ceil((maxY - minY) / GRID_STEP)
+                (int) Math.ceil((maxY - minY) / gridStep)
         );
 
         int sizeZ = Math.max(
                 2,
-                (int) Math.ceil((maxZ - minZ) / GRID_STEP)
+                (int) Math.ceil((maxZ - minZ) / gridStep)
         );
 
         long sampleCount =

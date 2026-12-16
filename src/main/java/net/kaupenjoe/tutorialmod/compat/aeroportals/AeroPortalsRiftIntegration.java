@@ -1,5 +1,6 @@
 package net.kaupenjoe.tutorialmod.compat.aeroportals;
 import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
+import net.kaupenjoe.tutorialmod.entity.custom.FixedRiftEntity;
 
 import com.breakinblocks.aeroportals.api.AeroPortalType;
 import com.breakinblocks.aeroportals.api.AeroPortalsApi;
@@ -56,26 +57,14 @@ public final class AeroPortalsRiftIntegration {
                     ServerSubLevel sub,
                     BlockPos hitPos
             ) {
-                AABB searchBounds = new AABB(hitPos).inflate(2.0D, 4.0D, 2.0D);
-
+                AABB marker = new AABB(hitPos);
+                AABB shipBounds = AabbUtil.worldAabb(sub);
                 RiftEntity normalRift = sourceLevel.getEntitiesOfClass(
-                        RiftEntity.class,
-                        searchBounds,
-                        rift -> rift.isAlive()
-                                && !(rift instanceof OpenedRiftEntity)
+                        RiftEntity.class, marker.inflate(0.05D),
+                        rift -> rift.isAlive() && (!(rift instanceof FixedRiftEntity fixed)
+                                || (fixed.isPortalOpen() && fixed.intersectsPortal(shipBounds)
+                                    && fixed.getBoundingBox().intersects(marker)))
                 ).stream().findFirst().orElse(null);
-
-                if (normalRift == null) {
-                    AABB shipBounds = AabbUtil.worldAabb(sub);
-
-                    normalRift = sourceLevel.getEntitiesOfClass(
-                            OpenedRiftEntity.class,
-                            new AABB(hitPos).inflate(OpenedRiftEntity.HALF_LENGTH, 4.0D, 2.0D),
-                            rift -> rift.isPortalOpen()
-                                    && rift.intersectsPortal(shipBounds)
-                                    && rift.intersectsPortal(new AABB(hitPos))
-                    ).stream().findFirst().orElse(null);
-                }
 
                 if (normalRift == null || normalRift.getDestinationDimension() == null
                         || normalRift.getDestinationPos() == null) {
@@ -91,10 +80,11 @@ public final class AeroPortalsRiftIntegration {
                     return null;
                 }
 
-                BlockPos destination = normalRift.getDestinationPos();
-                normalRift.onPortalEntry();
+                BlockPos destination = normalRift.resolveDestination(destinationLevel);
+                if (destination == null) {
+                    return null;
+                }
 
-                AABB shipBounds = AabbUtil.worldAabb(sub);
                 double shipOriginY = sub.logicalPose().position().y();
                 double minYOffset = shipBounds.minY - shipOriginY;
                 double destinationY = destination.getY() - minYOffset;
@@ -116,11 +106,32 @@ public final class AeroPortalsRiftIntegration {
                         destination
                 );
 
+                if (normalRift instanceof OpenedRiftEntity opened) {
+                    double radius = Math.max(shipBounds.getXsize(), shipBounds.getZsize()) / 2.0;
+                    int clearance = Math.max(2, (int) Math.ceil(radius + 1.0));
+                    return afterArrival(portalDestination, () -> opened.openReturnPortal(clearance));
+                }
+                normalRift.onPortalEntry();
                 return portalDestination;
             }
         });
 
         LOGGER.info("Registered AeroPortals support for tutorialmod:rifts.");
+    }
+
+    // AeroPortals 1.3.6 runs the action after a successful transfer. The 1.3.0 API
+    // used at compile time only reports destination resolution.
+    private static PortalDestination afterArrival(PortalDestination destination, Runnable action) {
+        try {
+            return (PortalDestination) PortalDestination.class.getMethod("withArrivalAction", Runnable.class)
+                    .invoke(destination, action);
+        } catch (NoSuchMethodException legacy) {
+            action.run();
+            return destination;
+        } catch (ReflectiveOperationException error) {
+            LOGGER.warn("Failed to register the return portal on arrival", error);
+            return destination;
+        }
     }
 
     public static void pullNearbyAirships(

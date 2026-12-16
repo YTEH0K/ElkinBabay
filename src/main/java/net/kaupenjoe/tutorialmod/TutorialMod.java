@@ -97,6 +97,9 @@ public class TutorialMod {
             event.accept(ModItems.RIFT_SEAL);
             event.accept(ModItems.RIFT_COMPASS);
             event.accept(ModItems.AMBER_DRUSE);
+            event.accept(ModItems.VIS_PEARL);
+            event.accept(ModItems.PRISMATIC_AMULET);
+            event.accept(ModItems.POCKET_RIFT_SCROLL);
         }
 
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
@@ -252,6 +255,7 @@ public class TutorialMod {
         @SubscribeEvent
         public static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(ModEntities.RIFT.get(), RiftRenderer::new);
+            event.registerEntityRenderer(ModEntities.RETURN_RIFT.get(), RiftRenderer::new);
             event.registerEntityRenderer(
                     ModEntities.AGGRESSIVE_RIFT.get(),
                     AggressiveRiftRenderer::new

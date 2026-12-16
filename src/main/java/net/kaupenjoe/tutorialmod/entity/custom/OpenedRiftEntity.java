@@ -6,12 +6,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.kaupenjoe.tutorialmod.rift.RiftLifetimeSavedData;
+import net.kaupenjoe.tutorialmod.rift.ReturnRifts;
+import net.kaupenjoe.tutorialmod.rift.RiftManager;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class OpenedRiftEntity extends RiftEntity {
+public class OpenedRiftEntity extends FixedRiftEntity {
 
     public static final int LIFETIME_TICKS = 20 * 60 * 10;
     public static final int LENGTH = 11;
@@ -20,7 +21,7 @@ public class OpenedRiftEntity extends RiftEntity {
     public static final double HALF_HEIGHT = HEIGHT * 0.5D;
     public static final double HALF_DEPTH = 0.82D;
 
-    private long expiresAt = -1;
+    private boolean returnOpened;
 
     public OpenedRiftEntity(
             EntityType<? extends RiftEntity> entityType,
@@ -30,17 +31,7 @@ public class OpenedRiftEntity extends RiftEntity {
     }
 
     public void startLifetime(long gameTime) {
-        this.expiresAt = gameTime + LIFETIME_TICKS;
-    }
-
-    public long getExpiresAt() {
-        return expiresAt;
-    }
-
-    public boolean isPortalOpen() {
-        return this.isAlive()
-                && this.level() instanceof ServerLevel level
-                && level.getGameTime() < expiresAt;
+        startLifetime(gameTime, LIFETIME_TICKS);
     }
 
     // Общее сечение для визуальной модели, телепортации и маркеров кораблей.
@@ -98,40 +89,27 @@ public class OpenedRiftEntity extends RiftEntity {
 
     @Override
     public void onPortalEntry() {
+        openReturnPortal(2);
     }
 
-    @Override
-    public void tick() {
-        if (this.level() instanceof ServerLevel level) {
-            if (!isPortalOpen()) {
-                this.discard();
-                return;
-            }
-
-            RiftLifetimeSavedData.get(level).registerFixed(
-                    this.getUUID(),
-                    this.blockPosition(),
-                    level.getGameTime(),
-                    expiresAt
-            );
+    public void openReturnPortal(int clearance) {
+        if (!returnOpened && level() instanceof ServerLevel prison
+                && prison.dimension().equals(RiftManager.PRISON_DIMENSION)
+                && Level.OVERWORLD.equals(getDestinationDimension()) && getDestinationPos() != null) {
+            // The opening starts six blocks above the structure anchor.
+            returnOpened = ReturnRifts.openArrival(prison, getDestinationPos(), blockPosition().below(5), clearance);
         }
-
-        super.tick();
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-
-        expiresAt = tag.contains("ExpiresAt")
-                ? tag.getLong("ExpiresAt")
-                : -1;
+        returnOpened = tag.getBoolean("ReturnOpened");
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-
-        tag.putLong("ExpiresAt", expiresAt);
+        tag.putBoolean("ReturnOpened", returnOpened);
     }
 }

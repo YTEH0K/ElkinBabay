@@ -213,11 +213,11 @@ public final class RiftLifetimeSavedData extends SavedData {
         setDirty();
     }
 
-    public int getActiveRiftCount() {
+    public int getActiveNaturalRiftCount() {
         int count = 0;
 
         for (RiftRecord record : records.values()) {
-            if (!record.expired) {
+            if (!record.expired && record.expiresAt < 0) {
                 count++;
             }
         }
@@ -272,22 +272,20 @@ public final class RiftLifetimeSavedData extends SavedData {
             UUID uuid = entry.getKey();
             RiftRecord record = entry.getValue();
 
-            if (record.expired) {
-                continue;
-            }
-
             if (record.expiresAt >= 0) {
-                if (gameTime >= record.expiresAt) {
-                    record.expired = true;
+                if (record.expired || gameTime >= record.expiresAt) {
+                    // Fixed portals also carry ExpiresAt in entity NBT. When their chunk
+                    // is unloaded there is no need to retain a tombstone or load it here.
+                    records.remove(uuid);
                     changed = true;
-
-                    Entity entity = level.getEntity(uuid);
-
-                    if (entity instanceof RiftEntity rift && rift.isAlive()) {
+                    if (level.getEntity(uuid) instanceof RiftEntity rift && rift.isAlive()) {
                         rift.discard();
                     }
                 }
+                continue;
+            }
 
+            if (record.expired) {
                 continue;
             }
 

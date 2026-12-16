@@ -25,6 +25,8 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.kaupenjoe.tutorialmod.entity.custom.AggressiveRiftEntity;
 import net.minecraft.world.entity.Entity;
 import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
+import net.kaupenjoe.tutorialmod.entity.custom.FixedRiftEntity;
+import net.kaupenjoe.tutorialmod.entity.custom.ReturnRiftEntity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +50,7 @@ public final class RiftAfterWaterRenderer {
                     "minecraft",
                     "textures/entity/end_portal.png"
             );
+    private static final RiftSdfMesher.Mesh POCKET_MESH = createPocketMesh();
     private static final int SEGMENTS = 30;
     private static final int SIDES = 16;
     private static final int BRANCH_SEGMENTS = 14;
@@ -117,21 +120,19 @@ public final class RiftAfterWaterRenderer {
             }
 
             // Оставляем запас для дымки и вращающихся ветвей естественных разломов.
-            double margin = entity instanceof OpenedRiftEntity ? 0.25D : 5.0D;
+            double margin = entity instanceof FixedRiftEntity ? 0.25D : 5.0D;
             if (event.getFrustum() != null
                     && !event.getFrustum().isVisible(entity.getBoundingBox().inflate(margin))) {
                 continue;
             }
 
-            RiftGeometry geometry = GEOMETRY_CACHE.computeIfAbsent(
-                    uuid,
-                    id -> generateGeometry(
-                            id,
-                            entity.getBbWidth(),
-                            entity.getBbHeight(),
-                            entity instanceof OpenedRiftEntity
-                    )
-            );
+            // The shape can arrive in a synced data packet after the entity itself.
+            boolean pocket = entity instanceof ReturnRiftEntity portal && portal.isPocket();
+            RiftGeometry geometry = GEOMETRY_CACHE.get(uuid);
+            if (geometry == null || pocket != (geometry.mesh == POCKET_MESH)) {
+                geometry = generateGeometry(uuid, entity, pocket);
+                GEOMETRY_CACHE.put(uuid, geometry);
+            }
 
             if (geometry.eye != null) {
                 geometry.eye.update(entity.tickCount + partialTick, geometry.phase, distanceSquared);
@@ -150,7 +151,7 @@ public final class RiftAfterWaterRenderer {
         VertexConsumer fogVertices = null;
 
         for (Entity rift : visibleRifts) {
-            if (rift instanceof OpenedRiftEntity) {
+            if (rift instanceof FixedRiftEntity) {
                 continue;
             }
             if (fogVertices == null) {
@@ -232,18 +233,12 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            if (!(rift instanceof OpenedRiftEntity)) {
-                poseStack.mulPose(
-                        Axis.YP.rotationDegrees(
-                                geometry.rotationOffset + age * 0.10F
-                        )
-                );
-            }
+            orientRift(poseStack, rift, geometry, age);
 
             if (geometry.eye != null) {
                 geometry.eye.drawPortal(poseStack.last(), portalVertices);
             } else {
-                drawSdfPortal(poseStack, portalVertices, geometry.mesh, pulse);
+                drawSdfPortal(poseStack, portalVertices, geometry.mesh, pulse, age);
             }
 
             poseStack.popPose();
@@ -283,13 +278,7 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            if (!(rift instanceof OpenedRiftEntity)) {
-                poseStack.mulPose(
-                        Axis.YP.rotationDegrees(
-                                geometry.rotationOffset + age * 0.10F
-                        )
-                );
-            }
+            orientRift(poseStack, rift, geometry, age);
 
 
             if (geometry.eye != null) {
@@ -339,16 +328,58 @@ public final class RiftAfterWaterRenderer {
     }
 
 
+    private static void orientRift(PoseStack pose, Entity rift, RiftGeometry geometry, float age) {
+        if (rift instanceof ReturnRiftEntity portal) {
+            switch (portal.axis()) {
+                case X -> pose.mulPose(Axis.YP.rotationDegrees(90));
+                case Y -> pose.mulPose(Axis.XP.rotationDegrees(90));
+            }
+            if (portal.isPocket()) {
+                // Keep the curved silhouette facing the direction of the cast.
+                pose.mulPose(Axis.ZP.rotationDegrees(12.0F * Mth.sin(geometry.phase)));
+                pose.mulPose(Axis.YP.rotationDegrees(18.0F * Mth.cos(geometry.phase)));
+                return;
+            }
+            pose.scale((float) (ReturnRiftEntity.RADIUS / OpenedRiftEntity.HALF_LENGTH),
+                    (float) (ReturnRiftEntity.RADIUS / OpenedRiftEntity.HALF_HEIGHT),
+                    (float) (ReturnRiftEntity.HALF_DEPTH / OpenedRiftEntity.HALF_DEPTH));
+        } else if (geometry.eye == null) {
+            pose.mulPose(Axis.YP.rotationDegrees(geometry.rotationOffset + age * 0.10F));
+        }
+    }
+
+    // Fuse the curled body and a short spur once, using the natural rift surface.
+    // The animation below moves vertices without rebuilding the distance field.
+    private static RiftSdfMesher.Mesh createPocketMesh() {
+        var body = pocketPath(new Vec3[]{
+                new Vec3( 0.34,  0.98,  0.04),
+                new Vec3( 0.17,  0.67, -0.07),
+                new Vec3(-0.19,  0.35, -0.12),
+                new Vec3(-0.30,  0.03, -0.03),
+                new Vec3(-0.19, -0.28,  0.12),
+                new Vec3( 0.12, -0.54,  0.18),
+                new Vec3( 0.25, -0.85,  0.07)
+        }, new float[]{0.32F, 0.39F, 0.52F, 0.62F, 0.48F, 0.41F, 0.43F}, 0.6F);
+        var spur = pocketPath(new Vec3[]{
+                new Vec3(0.10, -0.55,  0.12),
+                new Vec3(0.49, -0.54, -0.10),
+                new Vec3(0.73, -0.40, -0.34)
+        }, new float[]{0.31F, 0.23F, 0.13F}, 1.9F);
+        return RiftSdfMesher.build(List.of(body, spur), 0.17D);
+    }
+
+    private static RiftSdfMesher.PathData pocketPath(Vec3[] centers, float[] radii, float twist) {
+        RiftPath path = new RiftPath(centers.length);
+        System.arraycopy(centers, 0, path.centers, 0, centers.length);
+        buildFrames(path);
+        return new RiftSdfMesher.PathData(centers, radii, path.normals, path.binormals, twist);
+    }
+
     private static float pulse(float age) {
         return 1.0F + Mth.sin(age * 0.08F) * 0.035F;
     }
 
-    private static RiftGeometry generateGeometry(
-            UUID uuid,
-            float entityWidth,
-            float entityHeight,
-            boolean opened
-    ) {
+    private static RiftGeometry generateGeometry(UUID uuid, Entity entity, boolean pocket) {
         long seed =
                 uuid.getMostSignificantBits()
                         ^ Long.rotateLeft(
@@ -363,13 +394,18 @@ public final class RiftAfterWaterRenderer {
         geometry.phase = random.nextFloat() * Mth.TWO_PI;
         geometry.rotationOffset = random.nextFloat() * 360.0F;
 
-        if (opened) {
+        if (pocket) {
+            geometry.mesh = POCKET_MESH;
+            return geometry;
+        }
+
+        if (entity instanceof FixedRiftEntity) {
             geometry.eye = new RiftEyeMesh();
             return geometry;
         }
 
-        Vec3[] mainControls = generateMainControls(random, entityHeight);
-        float maxRadius = Math.min(0.82F, entityWidth * 0.27F);
+        Vec3[] mainControls = generateMainControls(random, entity.getBbHeight());
+        float maxRadius = Math.min(0.82F, entity.getBbWidth() * 0.27F);
 
         geometry.mainPath = createPath(
                 random,
@@ -1173,11 +1209,26 @@ public final class RiftAfterWaterRenderer {
         );
     }
 
+    private static float pocketBend(RiftSdfMesher.Mesh mesh, float age) {
+        return mesh == POCKET_MESH ? 0.064F * Mth.sin(age * 0.053F) : 0.0F;
+    }
+
+    // Both render passes must deform the same points, including shared triangle edges.
+    private static Vec3 surfacePosition(Vec3 p, float pulse, float bend) {
+        if (bend == 0.0F) return p.scale(pulse);
+        return new Vec3(
+                (p.x + bend * (p.y * p.y - 0.42)) * pulse,
+                (p.y - bend * p.x * p.y) * pulse,
+                (p.z + bend * p.x * p.y) * pulse
+        );
+    }
+
     private static void drawSdfPortal(
             PoseStack poseStack,
             VertexConsumer vertices,
             RiftSdfMesher.Mesh mesh,
-            float pulse
+            float pulse,
+            float age
     ) {
         if (mesh == null || mesh.isEmpty()) {
             return;
@@ -1185,12 +1236,13 @@ public final class RiftAfterWaterRenderer {
 
         PoseStack.Pose pose = poseStack.last();
 
+        float bend = pocketBend(mesh, age);
         List<RiftSdfMesher.Vertex> meshVertices = mesh.vertices;
 
         for (int i = 0; i + 2 < meshVertices.size(); i += 3) {
-            Vec3 a = meshVertices.get(i).position().scale(pulse);
-            Vec3 b = meshVertices.get(i + 1).position().scale(pulse);
-            Vec3 c = meshVertices.get(i + 2).position().scale(pulse);
+            Vec3 a = surfacePosition(meshVertices.get(i).position(), pulse, bend);
+            Vec3 b = surfacePosition(meshVertices.get(i + 1).position(), pulse, bend);
+            Vec3 c = surfacePosition(meshVertices.get(i + 2).position(), pulse, bend);
 
             // Передняя сторона треугольника.
             emitQuad(vertices, pose, a, b, c, c);
@@ -1219,6 +1271,7 @@ public final class RiftAfterWaterRenderer {
 
         PoseStack.Pose pose = poseStack.last();
 
+        float bend = pocketBend(mesh, age);
         List<RiftSdfMesher.Vertex> meshVertices = mesh.vertices;
 
         for (int i = 0; i + 2 < meshVertices.size(); i += 3) {
@@ -1228,19 +1281,19 @@ public final class RiftAfterWaterRenderer {
 
             emitSdfVertex(
                     vertices, pose, a,
-                    pulse, normalOffset,
+                    pulse, bend, normalOffset,
                     alpha, red, green, blue, age
             );
 
             emitSdfVertex(
                     vertices, pose, b,
-                    pulse, normalOffset,
+                    pulse, bend, normalOffset,
                     alpha, red, green, blue, age
             );
 
             emitSdfVertex(
                     vertices, pose, c,
-                    pulse, normalOffset,
+                    pulse, bend, normalOffset,
                     alpha, red, green, blue, age
             );
 
@@ -1248,7 +1301,7 @@ public final class RiftAfterWaterRenderer {
             // использует формат QUADS.
             emitSdfVertex(
                     vertices, pose, c,
-                    pulse, normalOffset,
+                    pulse, bend, normalOffset,
                     alpha, red, green, blue, age
             );
         }
@@ -1260,6 +1313,7 @@ public final class RiftAfterWaterRenderer {
             PoseStack.Pose pose,
             RiftSdfMesher.Vertex vertex,
             float pulse,
+            float bend,
             float normalOffset,
             int alpha,
             int red,
@@ -1269,9 +1323,10 @@ public final class RiftAfterWaterRenderer {
     ) {
         Vec3 normal = vertex.normal();
 
-        Vec3 position = vertex.position()
-                .scale(pulse)
-                .add(normal.scale(normalOffset * pulse));
+        Vec3 position = surfacePosition(vertex.position(), pulse, bend);
+        if (normalOffset != 0.0F) {
+            position = position.add(normal.scale(normalOffset * pulse));
+        }
 
         float u = wrapTextureCoordinate(
                 vertex.u() + age * 0.00035F

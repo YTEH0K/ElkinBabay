@@ -174,7 +174,7 @@ public final class RiftManager {
         }
 
     // Не создаём больше четырёх обычных порталов в измерении.
-        if (lifetimeData.getActiveRiftCount()
+        if (lifetimeData.getActiveNaturalRiftCount()
                 >= MAX_ACTIVE_RIFTS_PER_DIMENSION) {
             return false;
         }
@@ -668,7 +668,7 @@ public final class RiftManager {
         }
     }
 
-    private static BlockPos findDestination(ServerLevel sourceLevel, boolean isPrison) {
+    static BlockPos findDestination(ServerLevel sourceLevel, boolean isPrison) {
 
         ResourceKey<Level> targetDimension = isPrison ? Level.OVERWORLD : PRISON_DIMENSION;
         ServerLevel targetLevel = sourceLevel.getServer().getLevel(targetDimension);
@@ -737,7 +737,7 @@ public final class RiftManager {
             }
         }
 
-        BlockPos destination = findDestination(level, true);
+        BlockPos destination = ReturnRifts.findArrival(level);
 
         if (destination == null) {
             return false;
@@ -842,12 +842,6 @@ public final class RiftManager {
 
         player.setDeltaMovement(Vec3.ZERO);
 
-        player.sendSystemMessage(
-                net.minecraft.network.chat.Component.translatable(
-                        "message.tutorialmod.rift.to_prison"
-                )
-        );
-
         return true;
     }
 
@@ -859,7 +853,6 @@ public final class RiftManager {
     public static boolean teleportPlayer(ServerPlayer player, ServerLevel sourceLevel) {
         ServerLevel targetLevel;
         BlockPos destination;
-        String messageKey;
 
         if (sourceLevel.dimension().equals(PRISON_DIMENSION)) {
             targetLevel = sourceLevel.getServer().getLevel(Level.OVERWORLD);
@@ -876,7 +869,6 @@ public final class RiftManager {
                     10000000,
                     300
             );
-            messageKey = "message.tutorialmod.rift.to_overworld";
         } else if (sourceLevel.dimension().equals(Level.OVERWORLD)) {
             targetLevel = sourceLevel.getServer().getLevel(PRISON_DIMENSION);
             if (targetLevel == null) {
@@ -885,7 +877,6 @@ public final class RiftManager {
             }
 
             destination = findRandomSafePosition(targetLevel, 0, 0, 220, 300);
-            messageKey = "message.tutorialmod.rift.to_prison";
         } else {
             return false;
         }
@@ -921,7 +912,6 @@ public final class RiftManager {
         }
 
         player.setDeltaMovement(Vec3.ZERO);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(messageKey));
         return true;
     }
 
@@ -998,7 +988,7 @@ public final class RiftManager {
         return null;
     }
 
-    private static boolean isSafeDestination(ServerLevel level, BlockPos pos) {
+    static boolean isSafeDestination(ServerLevel level, BlockPos pos) {
         if (pos.getY() <= level.getMinBuildHeight() + 1
                 || pos.getY() >= level.getMaxBuildHeight() - 2
                 || !level.getWorldBorder().isWithinBounds(pos)) {
