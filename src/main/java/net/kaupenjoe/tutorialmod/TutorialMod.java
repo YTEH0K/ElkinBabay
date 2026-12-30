@@ -8,6 +8,7 @@ import net.kaupenjoe.tutorialmod.item.ModCreativeModeTabs;
 import net.kaupenjoe.tutorialmod.compat.thaumaturge.AmberDruseRecipe;
 import net.kaupenjoe.tutorialmod.item.ModItems;
 import net.kaupenjoe.tutorialmod.rift.RiftManager;
+import net.kaupenjoe.tutorialmod.rift.VisAnchorRespawn;
 import net.kaupenjoe.tutorialmod.worldgen.ModWorldgen;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.api.distmarker.Dist;
@@ -64,6 +65,7 @@ public class TutorialMod {
         modEventBus.addListener(this::commonSetup);
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new RiftManager());
+        NeoForge.EVENT_BUS.register(new VisAnchorRespawn());
         NeoForge.EVENT_BUS.register(new DistortionManager());
         NeoForge.EVENT_BUS.addListener(DistortionCommands::register);
         NeoForge.EVENT_BUS.register(new DistortionEffectManager());
@@ -102,9 +104,6 @@ public class TutorialMod {
             event.accept(ModItems.POCKET_RIFT_SCROLL);
         }
 
-        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
-
-        }
     }
 
     @SubscribeEvent
@@ -157,15 +156,6 @@ public class TutorialMod {
                 true,
                 Level.ExplosionInteraction.BLOCK
         );
-    }
-
-    @SubscribeEvent
-    public void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
-
-        RiftManager.teleportToPrison(player);
     }
 
     @SubscribeEvent

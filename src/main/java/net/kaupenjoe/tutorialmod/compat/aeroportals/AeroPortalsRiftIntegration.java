@@ -206,6 +206,9 @@ public final class AeroPortalsRiftIntegration {
     }
 
     private static boolean containsMarker(RiftEntity rift, BlockPos markerPos) {
+        if (rift instanceof FixedRiftEntity) {
+            return rift.intersectsPortal(new AABB(markerPos));
+        }
         BlockPos base = rift.blockPosition();
         int dy = markerPos.getY() - base.getY();
 

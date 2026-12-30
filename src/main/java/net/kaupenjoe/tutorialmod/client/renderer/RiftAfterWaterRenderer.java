@@ -24,7 +24,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.kaupenjoe.tutorialmod.entity.custom.AggressiveRiftEntity;
 import net.minecraft.world.entity.Entity;
-import net.kaupenjoe.tutorialmod.entity.custom.OpenedRiftEntity;
 import net.kaupenjoe.tutorialmod.entity.custom.FixedRiftEntity;
 import net.kaupenjoe.tutorialmod.entity.custom.ReturnRiftEntity;
 
@@ -120,14 +119,14 @@ public final class RiftAfterWaterRenderer {
             }
 
             // Оставляем запас для дымки и вращающихся ветвей естественных разломов.
-            double margin = entity instanceof FixedRiftEntity ? 0.25D : 5.0D;
+            boolean pocket = entity instanceof ReturnRiftEntity portal && portal.isPocket();
+            double margin = entity instanceof FixedRiftEntity && !pocket ? 0.25D : 5.0D;
             if (event.getFrustum() != null
                     && !event.getFrustum().isVisible(entity.getBoundingBox().inflate(margin))) {
                 continue;
             }
 
             // The shape can arrive in a synced data packet after the entity itself.
-            boolean pocket = entity instanceof ReturnRiftEntity portal && portal.isPocket();
             RiftGeometry geometry = GEOMETRY_CACHE.get(uuid);
             if (geometry == null || pocket != (geometry.mesh == POCKET_MESH)) {
                 geometry = generateGeometry(uuid, entity, pocket);
@@ -151,7 +150,8 @@ public final class RiftAfterWaterRenderer {
         VertexConsumer fogVertices = null;
 
         for (Entity rift : visibleRifts) {
-            if (rift instanceof FixedRiftEntity) {
+            RiftGeometry geometry = GEOMETRY_CACHE.get(rift.getUUID());
+            if (geometry.eye != null) {
                 continue;
             }
             if (fogVertices == null) {
@@ -159,8 +159,6 @@ public final class RiftAfterWaterRenderer {
             }
 
             boolean aggressive = rift instanceof AggressiveRiftEntity;
-
-            RiftGeometry geometry = GEOMETRY_CACHE.get(rift.getUUID());
 
             double x = Mth.lerp(partialTick, rift.xo, rift.getX());
             double y = Mth.lerp(partialTick, rift.yo, rift.getY());
@@ -184,7 +182,7 @@ public final class RiftAfterWaterRenderer {
                     0.0D
             );
 
-            poseStack.mulPose(Axis.YP.rotationDegrees(geometry.rotationOffset + age * 0.10F));
+            orientRift(poseStack, rift, geometry, age);
 
             drawFogLayers(
                     poseStack,
@@ -338,11 +336,7 @@ public final class RiftAfterWaterRenderer {
                 // Keep the curved silhouette facing the direction of the cast.
                 pose.mulPose(Axis.ZP.rotationDegrees(12.0F * Mth.sin(geometry.phase)));
                 pose.mulPose(Axis.YP.rotationDegrees(18.0F * Mth.cos(geometry.phase)));
-                return;
             }
-            pose.scale((float) (ReturnRiftEntity.RADIUS / OpenedRiftEntity.HALF_LENGTH),
-                    (float) (ReturnRiftEntity.RADIUS / OpenedRiftEntity.HALF_HEIGHT),
-                    (float) (ReturnRiftEntity.HALF_DEPTH / OpenedRiftEntity.HALF_DEPTH));
         } else if (geometry.eye == null) {
             pose.mulPose(Axis.YP.rotationDegrees(geometry.rotationOffset + age * 0.10F));
         }

@@ -133,8 +133,12 @@ public final class DistortionData implements INBTSerializable<CompoundTag> {
         return false;
     }
 
+    public boolean isAtLimit() {
+        return distortionTenths >= MAX_DISTORTION;
+    }
+
     public boolean startDeathCountdownIfNeeded() {
-        if (distortionTenths < MAX_DISTORTION) {
+        if (!isAtLimit()) {
             deathCountdownTicks = -1;
             return false;
         }

@@ -29,7 +29,7 @@ public final class ModEntities {
     public static final Supplier<EntityType<ReturnRiftEntity>> RETURN_RIFT =
             ENTITY_TYPES.register("return_rift",
                     () -> EntityType.Builder.<ReturnRiftEntity>of(ReturnRiftEntity::new, MobCategory.MISC)
-                            .sized(ReturnRiftEntity.SIZE, ReturnRiftEntity.SIZE)
+                            .sized(OpenedRiftEntity.LENGTH, OpenedRiftEntity.HEIGHT)
                             .clientTrackingRange(12)
                             .updateInterval(20)
                             .build("return_rift"));

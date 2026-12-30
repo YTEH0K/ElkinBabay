@@ -3,7 +3,6 @@ package net.kaupenjoe.tutorialmod.rift;
 import com.mojang.logging.LogUtils;
 import net.kaupenjoe.tutorialmod.TutorialMod;
 import net.kaupenjoe.tutorialmod.entity.ModEntities;
-import net.kaupenjoe.tutorialmod.entity.custom.RiftEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -14,11 +13,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.slf4j.Logger;
 import net.kaupenjoe.tutorialmod.entity.custom.AggressiveRiftEntity;
@@ -49,21 +49,6 @@ public final class RiftManager {
             Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath(TutorialMod.MOD_ID, "prison")
     );
-    private static final long SPAWN_INTERVAL_TICKS =
-            20L * 60L * 3L;
-
-    private static final int SPAWN_CLUSTERS = 4;
-    private static final int SPAWN_ATTEMPTS_PER_CLUSTER = 24;
-
-    private static final int MAX_ACTIVE_RIFTS_PER_DIMENSION = 4;
-
-    private static final int PLAYER_MIN_DISTANCE = 150;
-    private static final int PLAYER_MAX_DISTANCE = 200;
-
-    private static final int PRISON_MIN_DISTANCE = 560;
-    private static final int NEARBY_RIFT_RADIUS = 16;
-
-    private static final long DIAGNOSTIC_LOG_INTERVAL_TICKS = 20L * 10L;
 
     private static final long AGGRESSIVE_RIFT_INTERVAL_TICKS =
             20L * 60L * 30L;
@@ -85,339 +70,17 @@ public final class RiftManager {
         }
     }
 
-    private final Map<ResourceKey<Level>, Long> nextSpawnTick = new HashMap<>();
-
-    private final Map<ResourceKey<Level>, Long> nextDiagnosticLogTick =
-            new HashMap<>();
-
-    private final Map<ResourceKey<Level>, Long> nextExceptionLogTick =
-            new HashMap<>();
-
     @SubscribeEvent
     public void onLevelTick(LevelTickEvent.Post event) {
-
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
 
         ResourceKey<Level> dimension = level.dimension();
-
-        boolean isPrison = dimension.equals(PRISON_DIMENSION);
-
-        if (!isPrison && !dimension.equals(Level.OVERWORLD)) {
-            return;
+        if (dimension.equals(PRISON_DIMENSION) || ReturnRifts.canOpenPocket(dimension)) {
+            // Отслеживаем срок жизни открытых и сохранённых разломов даже без игроков.
+            RiftLifetimeSavedData.get(level).tick(level);
         }
-
-        // Обновляем таймеры даже тогда, когда в измерении нет игроков.
-        // Сам SavedData не загружает чанки.
-        RiftLifetimeSavedData.get(level).tick(level);
-
-        if (isPrison) {
-            return;
-        }
-
-        List<ServerPlayer> players = level.players();
-
-        if (players.isEmpty()) {
-            return;
-        }
-
-        long gameTime = level.getGameTime();
-
-        if (gameTime < nextSpawnTick.getOrDefault(dimension, 0L)) {
-            return;
-        }
-
-        nextSpawnTick.put(
-                dimension,
-                gameTime + SPAWN_INTERVAL_TICKS
-        );
-
-        ServerPlayer player =
-                players.get(level.getRandom().nextInt(players.size()));
-
-        try {
-            trySpawnRift(level, player, isPrison);
-        } catch (RuntimeException exception) {
-            if (shouldLog(nextExceptionLogTick, level)) {
-                LOGGER.error(
-                        "Unexpected exception while spawning a rift in dimension "
-                                + dimension.location()
-                                + " near player at "
-                                + player.blockPosition(),
-                        exception
-                );
-            }
-        }
-    }
-
-    private boolean trySpawnRift(
-            ServerLevel level,
-            ServerPlayer player,
-            boolean isPrison
-    ) {
-
-        RiftLifetimeSavedData lifetimeData =
-                RiftLifetimeSavedData.get(level);
-
-    // Подхватываем порталы, созданные до установки этой версии мода.
-        for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof RiftEntity existingRift
-                    && existingRift.isAlive()) {
-
-                lifetimeData.registerIfMissing(
-                        existingRift.getUUID(),
-                        existingRift.blockPosition(),
-                        level.getGameTime()
-                );
-            }
-        }
-
-    // Не создаём больше четырёх обычных порталов в измерении.
-        if (lifetimeData.getActiveNaturalRiftCount()
-                >= MAX_ACTIVE_RIFTS_PER_DIMENSION) {
-            return false;
-        }
-
-        int minDistance = PLAYER_MIN_DISTANCE;
-        int maxDistance = PLAYER_MAX_DISTANCE;
-
-        int checkedPositions = 0;
-        int noSurface = 0;
-        int wrongBiome = 0;
-        int unsuitableSurface = 0;
-        int nearbyRift = 0;
-        int noDestination = 0;
-        int entityTypeUnavailable = 0;
-        int addEntityRejected = 0;
-
-        ResourceKey<Level> destinationDimension =
-                isPrison ? Level.OVERWORLD : PRISON_DIMENSION;
-
-        for (int cluster = 0; cluster < SPAWN_CLUSTERS; cluster++) {
-            double angle =
-                    level.getRandom().nextDouble() * Math.PI * 2.0;
-
-            int distance = minDistance
-                    + level.getRandom().nextInt(
-                    maxDistance - minDistance + 1
-            );
-
-            int centerX = (int) Math.floor(
-                    player.getX() + Math.cos(angle) * distance
-            );
-
-            int centerZ = (int) Math.floor(
-                    player.getZ() + Math.sin(angle) * distance
-            );
-
-            for (int attempt = 0;
-                 attempt < SPAWN_ATTEMPTS_PER_CLUSTER;
-                 attempt++) {
-
-                int x = centerX
-                        + level.getRandom().nextInt(33) - 16;
-
-                int z = centerZ
-                        + level.getRandom().nextInt(33) - 16;
-
-                checkedPositions++;
-
-                if (isPrison) {
-                    long distanceFromIslandSquared =
-                            (long) x * x + (long) z * z;
-
-                    if (distanceFromIslandSquared
-                            < (long) PRISON_MIN_DISTANCE * PRISON_MIN_DISTANCE) {
-                        continue;
-                    }
-                }
-
-                BlockPos pos = getSurfacePosition(level, x, z);
-
-                if (pos == null) {
-                    noSurface++;
-                    continue;
-                }
-
-                double dx = pos.getX() + 0.5D - player.getX();
-                double dz = pos.getZ() + 0.5D - player.getZ();
-
-                double distanceSquared = dx * dx + dz * dz;
-
-                if (distanceSquared
-                        < PLAYER_MIN_DISTANCE * PLAYER_MIN_DISTANCE
-                        || distanceSquared
-                        > PLAYER_MAX_DISTANCE * PLAYER_MAX_DISTANCE) {
-                    continue;
-                }
-
-                if (isPrison && !isFrozenOcean(level, pos)) {
-                    wrongBiome++;
-                    continue;
-                }
-
-                if (!isSuitableRiftSurface(level, pos)) {
-                    unsuitableSurface++;
-                    continue;
-                }
-
-                if (hasNearbyRift(level, pos)) {
-                    nearbyRift++;
-                    continue;
-                }
-
-                ServerLevel targetLevel =
-                        level.getServer().getLevel(destinationDimension);
-
-                if (targetLevel == null) {
-                    noDestination++;
-
-                    logSpawnFailure(
-                            level,
-                            player,
-                            "Target dimension is not available: "
-                                    + destinationDimension.location(),
-                            checkedPositions,
-                            noSurface,
-                            wrongBiome,
-                            unsuitableSurface,
-                            nearbyRift,
-                            noDestination,
-                            entityTypeUnavailable,
-                            addEntityRejected
-                    );
-
-                    return false;
-                }
-
-                BlockPos destination =
-                        findDestination(level, isPrison);
-
-                if (destination == null) {
-                    noDestination++;
-
-                    logSpawnFailure(
-                            level,
-                            player,
-                            "Could not find a safe destination in "
-                                    + destinationDimension.location()
-                                    + "; source candidate=" + pos,
-                            checkedPositions,
-                            noSurface,
-                            wrongBiome,
-                            unsuitableSurface,
-                            nearbyRift,
-                            noDestination,
-                            entityTypeUnavailable,
-                            addEntityRejected
-                    );
-
-                    return false;
-                }
-
-                RiftEntity rift = ModEntities.RIFT.get().create(level);
-
-                if (rift == null) {
-                    entityTypeUnavailable++;
-                    continue;
-                }
-
-                rift.setDestination(destinationDimension, destination);
-
-                rift.setPos(
-                        pos.getX() + 0.5D,
-                        pos.getY(),
-                        pos.getZ() + 0.5D
-                );
-
-                if (level.addFreshEntity(rift)) {
-                    lifetimeData.registerIfMissing(
-                            rift.getUUID(),
-                            rift.blockPosition(),
-                            level.getGameTime()
-                    );
-
-                    rift.ensurePortalMarkers(level);
-                    return true;
-                }
-
-                addEntityRejected++;
-            }
-        }
-
-        logSpawnFailure(
-                level,
-                player,
-                "Exhausted all spawn attempts without creating a rift",
-                checkedPositions,
-                noSurface,
-                wrongBiome,
-                unsuitableSurface,
-                nearbyRift,
-                noDestination,
-                entityTypeUnavailable,
-                addEntityRejected
-        );
-
-        return false;
-    }
-
-    private boolean shouldLog(
-            Map<ResourceKey<Level>, Long> cooldowns,
-            ServerLevel level
-    ) {
-        ResourceKey<Level> dimension = level.dimension();
-        long gameTime = level.getGameTime();
-
-        if (gameTime < cooldowns.getOrDefault(dimension, 0L)) {
-            return false;
-        }
-
-        cooldowns.put(
-                dimension,
-                gameTime + DIAGNOSTIC_LOG_INTERVAL_TICKS
-        );
-
-        return true;
-    }
-
-    private void logSpawnFailure(
-            ServerLevel level,
-            ServerPlayer player,
-            String reason,
-            int checkedPositions,
-            int noSurface,
-            int wrongBiome,
-            int unsuitableSurface,
-            int nearbyRift,
-            int noDestination,
-            int entityTypeUnavailable,
-            int addEntityRejected
-    ) {
-        if (!shouldLog(nextDiagnosticLogTick, level)) {
-            return;
-        }
-
-        LOGGER.warn(
-                "Rift spawn failed: "
-                        + "dimension={}, playerPos={}, reason={}, "
-                        + "checkedPositions={}, noSurface={}, wrongBiome={}, "
-                        + "unsuitableSurface={}, nearbyRift={}, "
-                        + "noDestination={}, entityTypeUnavailable={}, "
-                        + "addFreshEntityRejected={}",
-                level.dimension().location(),
-                player.blockPosition(),
-                reason,
-                checkedPositions,
-                noSurface,
-                wrongBiome,
-                unsuitableSurface,
-                nearbyRift,
-                noDestination,
-                entityTypeUnavailable,
-                addEntityRejected
-        );
     }
 
     private boolean hasNearbyAggressiveRift(
@@ -775,79 +438,22 @@ public final class RiftManager {
         return heightmapPos;
     }
 
-    private static boolean isSuitableRiftSurface(ServerLevel level, BlockPos pos) {
-        if (!level.getBlockState(pos).isAir()
-                || !level.getBlockState(pos.above()).isAir()
-                || !level.getFluidState(pos).isEmpty()
-                || !level.getFluidState(pos.above()).isEmpty()) {
-            return false;
-        }
+    static void selectPrisonRespawn(PlayerRespawnPositionEvent event, ServerPlayer player) {
+        DimensionTransition original = event.getDimensionTransition();
+        if (original.newLevel().dimension().equals(PRISON_DIMENSION)) return;
 
-        BlockPos below = pos.below();
-        BlockState support = level.getBlockState(below);
-        return support.isFaceSturdy(level, below, Direction.UP)
-                || !level.getFluidState(below).isEmpty();
-    }
-
-    private static boolean isFrozenOcean(ServerLevel level, BlockPos pos) {
-        var biome = level.getBiome(pos);
-        return biome.is(Biomes.FROZEN_OCEAN) || biome.is(Biomes.DEEP_FROZEN_OCEAN);
-    }
-
-    public static boolean teleportToPrison(ServerPlayer player) {
-        if (!(player.level() instanceof ServerLevel sourceLevel)) {
-            return false;
-        }
-
-        // Если игрок уже возродился в тюрьме, ничего делать не нужно.
-        if (sourceLevel.dimension().equals(PRISON_DIMENSION)) {
-            return true;
-        }
-
-        ServerLevel prisonLevel =
-                sourceLevel.getServer().getLevel(PRISON_DIMENSION);
-
-        if (prisonLevel == null) {
+        ServerLevel prison = player.serverLevel().getServer().getLevel(PRISON_DIMENSION);
+        if (prison == null) {
             LOGGER.error("Prison dimension is not available.");
-            return false;
+            return;
         }
-
-        BlockPos destination = findRandomSafePosition(
-                prisonLevel,
-                0,
-                0,
-                220,
-                300
-        );
-
+        BlockPos destination = findRandomSafePosition(prison, 0, 0, 220, 300);
         if (destination == null) {
             LOGGER.error("Could not find a safe respawn position in prison.");
-            return false;
+            return;
         }
-
-        boolean teleported = player.teleportTo(
-                prisonLevel,
-                destination.getX() + 0.5,
-                destination.getY(),
-                destination.getZ() + 0.5,
-                Set.of(),
-                player.getYRot(),
-                player.getXRot()
-        );
-
-        if (!teleported) {
-            LOGGER.error("Failed to teleport player to prison after death.");
-            return false;
-        }
-
-        player.setDeltaMovement(Vec3.ZERO);
-
-        return true;
-    }
-
-    private static boolean hasNearbyRift(ServerLevel level, BlockPos center) {
-        AABB bounds = new AABB(center).inflate(NEARBY_RIFT_RADIUS);
-        return !level.getEntitiesOfClass(RiftEntity.class, bounds).isEmpty();
+        event.setDimensionTransition(new DimensionTransition(prison, Vec3.atBottomCenterOf(destination),
+                Vec3.ZERO, player.getYRot(), 0, original.postDimensionTransition()));
     }
 
     public static boolean teleportPlayer(ServerPlayer player, ServerLevel sourceLevel) {

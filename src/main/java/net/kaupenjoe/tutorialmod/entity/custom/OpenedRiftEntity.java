@@ -1,6 +1,7 @@
 package net.kaupenjoe.tutorialmod.entity.custom;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -8,9 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.kaupenjoe.tutorialmod.rift.ReturnRifts;
 import net.kaupenjoe.tutorialmod.rift.RiftManager;
-
-import java.util.ArrayList;
-import java.util.List;
+import net.minecraft.world.phys.Vec3;
 
 public class OpenedRiftEntity extends FixedRiftEntity {
 
@@ -43,48 +42,43 @@ public class OpenedRiftEntity extends FixedRiftEntity {
         return c * (0.35D + 0.65D * c);
     }
 
+    static AABB eyeBounds(Vec3 center, Direction.Axis normal) {
+        return normal == Direction.Axis.X
+                ? AABB.ofSize(center, 2 * HALF_DEPTH, HEIGHT, LENGTH)
+                : AABB.ofSize(center, LENGTH, HEIGHT, 2 * HALF_DEPTH);
+    }
+
+    static boolean intersectsEye(Vec3 center, Direction.Axis normal, AABB bounds) {
+        // Ближайшая к центру точка AABB лежит в самом широком доступном сечении.
+        double dx = Math.max(0, Math.max(bounds.minX - center.x, center.x - bounds.maxX));
+        double dy = Math.max(0, Math.max(bounds.minY - center.y, center.y - bounds.maxY));
+        double dz = Math.max(0, Math.max(bounds.minZ - center.z, center.z - bounds.maxZ));
+        double profile = eyeProfile(normal == Direction.Axis.X ? dz : dx);
+        double height = dy / HALF_HEIGHT;
+        double depth = (normal == Direction.Axis.X ? dx : dz) / HALF_DEPTH;
+        return height * height + depth * depth < profile * profile;
+    }
+
+    static Iterable<BlockPos> eyeBlocks(AABB area, Direction.Axis normal) {
+        Vec3 center = area.getCenter();
+        return () -> BlockPos.betweenClosedStream(area.deflate(1.0E-6))
+                .filter(pos -> intersectsEye(center, normal, new AABB(pos)))
+                .iterator();
+    }
+
     @Override
     protected AABB makeBoundingBox() {
-        return new AABB(
-                getX() - HALF_LENGTH,
-                getY(),
-                getZ() - HALF_DEPTH,
-                getX() + HALF_LENGTH,
-                getY() + HEIGHT,
-                getZ() + HALF_DEPTH
-        );
+        return eyeBounds(position().add(0, HALF_HEIGHT, 0), Direction.Axis.Z);
     }
 
     @Override
     public boolean intersectsPortal(AABB bounds) {
-        // Ближайшая к центру точка AABB лежит в самом широком доступном сечении.
-        double dx = Math.max(0.0D, Math.max(bounds.minX - getX(), getX() - bounds.maxX));
-        double profile = eyeProfile(dx);
-        if (profile == 0.0D) {
-            return false;
-        }
-
-        double centerY = getY() + getBbHeight() * 0.5D;
-        double dy = Math.max(0.0D, Math.max(bounds.minY - centerY, centerY - bounds.maxY));
-        double dz = Math.max(0.0D, Math.max(bounds.minZ - getZ(), getZ() - bounds.maxZ));
-        double y = dy / HALF_HEIGHT;
-        double z = dz / HALF_DEPTH;
-        return y * y + z * z < profile * profile;
+        return intersectsEye(getBoundingBox().getCenter(), Direction.Axis.Z, bounds);
     }
 
     @Override
     public Iterable<BlockPos> getPortalMarkerPositions() {
-        BlockPos base = this.blockPosition();
-        List<BlockPos> positions = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(
-                base.offset(-LENGTH / 2, 0, -1),
-                base.offset(LENGTH / 2, HEIGHT - 1, 1)
-        )) {
-            if (intersectsPortal(new AABB(pos))) {
-                positions.add(pos.immutable());
-            }
-        }
-        return positions;
+        return eyeBlocks(getBoundingBox(), Direction.Axis.Z);
     }
 
     @Override
