@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "aquamirae:abyssal_amethyst" },
+    { "type": "neoforge:item_exists", "item": "xtraarrows:compressed_snow" },
+    { "type": "neoforge:item_exists", "item": "irons_spellbooks:arcane_ingot" }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IAI",
+    "GPG",
+    "SWS"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "A": { "item": "aquamirae:abyssal_amethyst" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "P": { "item": "tutorialmod:vis_pearl" },
+    "S": { "item": "xtraarrows:compressed_snow" },
+    "W": { "item": "irons_spellbooks:arcane_ingot" }
+  },
+  "result": { "id": "tutorialmod:prismatic_amulet", "count": 1 }
+}

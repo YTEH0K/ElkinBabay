@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_druse": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "tutorialmod:amber_druse" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "tutorialmod:vis_pearl_from_smelting" }
+    }
+  },
+  "requirements": [["has_druse", "has_the_recipe"]],
+  "rewards": { "recipes": ["tutorialmod:vis_pearl_from_smelting"] }
+}

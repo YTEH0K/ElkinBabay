@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "irons_spellbooks:arcane_essence" },
+    { "type": "neoforge:item_exists", "item": "irons_restrictions:fragment" }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["EFE", "FPF", "EFE"],
+  "key": {
+    "E": { "item": "irons_spellbooks:arcane_essence" },
+    "F": { "item": "irons_restrictions:fragment" },
+    "P": { "item": "tutorialmod:vis_pearl" }
+  },
+  "result": { "id": "tutorialmod:pocket_rift_scroll", "count": 1 }
+}

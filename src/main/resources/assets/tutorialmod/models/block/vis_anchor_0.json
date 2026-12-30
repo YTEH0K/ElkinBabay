@@ -1,0 +1,10 @@
+{
+  "parent": "tutorialmod:block/vis_anchor",
+  "textures": {
+    "core": "minecraft:block/amethyst_block",
+    "charge1": "#empty",
+    "charge2": "#empty",
+    "charge3": "#empty",
+    "charge4": "#empty"
+  }
+}

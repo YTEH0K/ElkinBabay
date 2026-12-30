@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:false" }],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "tutorialmod:vis_pearl" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "tutorialmod:vis_anchor" }
+    }
+  },
+  "requirements": [["has_pearl", "has_the_recipe"]],
+  "rewards": { "recipes": ["tutorialmod:vis_anchor"] }
+}

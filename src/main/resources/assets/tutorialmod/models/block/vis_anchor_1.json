@@ -1,0 +1,10 @@
+{
+  "parent": "tutorialmod:block/vis_anchor",
+  "textures": {
+    "core": "#lit",
+    "charge1": "#lit",
+    "charge2": "#empty",
+    "charge3": "#empty",
+    "charge4": "#empty"
+  }
+}

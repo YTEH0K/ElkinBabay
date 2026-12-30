@@ -1,0 +1,24 @@
+{
+  "parent": "neoforge:item/default",
+  "loader": "neoforge:item_layers",
+  "textures": {
+    "particle": "tutorialmod:item/amber_druse/base",
+    "layer0": "tutorialmod:item/amber_druse/base",
+    "layer1": "tutorialmod:item/amber_druse/crystal_0",
+    "layer2": "tutorialmod:item/amber_druse/crystal_1",
+    "layer3": "tutorialmod:item/amber_druse/crystal_2",
+    "layer4": "tutorialmod:item/amber_druse/crystal_3",
+    "layer5": "tutorialmod:item/amber_druse/crystal_4",
+    "layer6": "tutorialmod:item/amber_druse/crystal_5",
+    "layer7": "tutorialmod:item/amber_druse/crystal_6",
+    "layer8": "tutorialmod:item/amber_druse/crystal_7",
+    "layer9": "tutorialmod:item/amber_druse/light_0",
+    "layer10": "tutorialmod:item/amber_druse/light_1",
+    "layer11": "tutorialmod:item/amber_druse/light_2",
+    "layer12": "tutorialmod:item/amber_druse/light_3",
+    "layer13": "tutorialmod:item/amber_druse/light_4",
+    "layer14": "tutorialmod:item/amber_druse/light_5",
+    "layer15": "tutorialmod:item/amber_druse/light_6",
+    "layer16": "tutorialmod:item/amber_druse/light_7"
+  }
+}

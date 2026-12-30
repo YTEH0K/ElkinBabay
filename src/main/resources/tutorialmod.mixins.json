@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.kaupenjoe.tutorialmod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PrisonPlantGrowthMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

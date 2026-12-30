@@ -1,0 +1,39 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "thaumaturge" }
+  ],
+  "type": "tutorialmod:amber_druse",
+  "category": "misc",
+  "crystals": [
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:terra" } }
+    },
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:aqua" } }
+    },
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:ignis" } }
+    },
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:aer" } }
+    },
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:perditio" } }
+    },
+    {
+      "type": "neoforge:components",
+      "items": "thaumaturge:essentia_crystal",
+      "components": { "thaumaturge:crystal_aspect": { "aspect": "thaumaturge:ordo" } }
+    }
+  ]
+}

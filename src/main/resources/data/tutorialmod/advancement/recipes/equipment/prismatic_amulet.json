@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "aquamirae:abyssal_amethyst" },
+    { "type": "neoforge:item_exists", "item": "xtraarrows:compressed_snow" },
+    { "type": "neoforge:item_exists", "item": "irons_spellbooks:arcane_ingot" }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "tutorialmod:vis_pearl" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "tutorialmod:prismatic_amulet" }
+    }
+  },
+  "requirements": [["has_pearl", "has_the_recipe"]],
+  "rewards": { "recipes": ["tutorialmod:prismatic_amulet"] }
+}

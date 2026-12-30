@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["OAO", "GPG", "OAO"],
+  "key": {
+    "O": { "item": "minecraft:obsidian" },
+    "A": { "item": "minecraft:amethyst_shard" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "P": { "item": "tutorialmod:vis_pearl" }
+  },
+  "result": { "id": "tutorialmod:vis_anchor", "count": 1 }
+}

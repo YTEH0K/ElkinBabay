@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "tutorialmod:bismuth_block",
+    "tutorialmod:bismuth_ore",
+    "tutorialmod:bismuth_deepslate_ore",
+    "tutorialmod:rift_compass",
+    "tutorialmod:rift_seal",
+    "tutorialmod:vis_anchor"
+  ]
+}

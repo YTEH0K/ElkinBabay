@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "irons_spellbooks:arcane_essence" },
+    { "type": "neoforge:item_exists", "item": "irons_restrictions:fragment" }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "tutorialmod:vis_pearl" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "tutorialmod:pocket_rift_scroll" }
+    }
+  },
+  "requirements": [["has_pearl", "has_the_recipe"]],
+  "rewards": { "recipes": ["tutorialmod:pocket_rift_scroll"] }
+}
